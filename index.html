@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>おためし体験 回答・原稿ツール</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ===== 共通 ===== */
+:root{color-scheme:light;--bg:#dff1f7;--card:#fff;--ink:#06222e;--sub:#4a6470;--line:#b9d6e0;--acc:#ff2e7e;--ok:#0f7b5a;--warn:#b25b00;--soft:#f2f9fb}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.25;margin:0 0 .5em}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fff;width:100%}
+textarea{min-height:84px;resize:vertical}
+button{cursor:pointer;border:0;border-radius:8px;padding:10px 18px;min-height:44px;background:var(--ink);color:#fff;font-weight:500}
+button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+button.acc{background:var(--acc)}
+button.small{min-height:34px;padding:4px 12px;font-size:14px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+label{display:block;font-weight:500;margin:14px 0 6px}
+.hint{font-size:13px;color:var(--sub);font-weight:400}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+.card{background:var(--card);border-radius:14px;padding:20px;margin:16px 0;box-shadow:0 1px 0 var(--line)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 16px}
+.hide{display:none!important}
+.badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
+.b-ok{background:#e2f5ee;border-color:#9fd8c3;color:var(--ok)}
+.b-no{background:#f1f1f1;border-color:#ccc;color:#555}
+.b-wait{background:#fff4e0;border-color:#f0c27a;color:var(--warn)}
+.b-ask{background:#ffe6ef;border-color:#ffadc8;color:#b0124f}
+.msg{padding:12px 14px;border-radius:10px;background:var(--soft);border:1px solid var(--line);margin:12px 0}
+.msg.warn{background:#fff4e0;border-color:#f0c27a}
+.msg.err{background:#ffe6ef;border-color:#ffadc8}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:500;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+
+<style>
+header{background:var(--ink);color:#fff}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px;flex-wrap:wrap}
+header h1{font-size:20px;margin:0}
+header nav{display:flex;gap:6px}
+header nav button{background:transparent;border:1px solid #3d5966}
+header nav button[aria-current=true]{background:var(--acc);border-color:var(--acc)}
+#demo{background:var(--acc);color:#fff;font-size:13px;text-align:center;padding:4px 8px}
+</style>
+<header>
+  <div class="wrap">
+    <h1>おためし体験 回答・原稿ツール</h1>
+    <nav>
+      <button id="navAnswer" aria-current="true">回答する</button>
+      <button id="navAdmin">事務局</button>
+    </nav>
+  </div>
+</header>
+<div id="demo" class="hide">デモモード：Supabaseが未設定のため、このブラウザの中だけにデータを保存しています</div>
+
+<!-- ===== 回答画面 ===== -->
+<style>
+.camp h2{font-size:28px;margin-bottom:6px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}
+.facts div{background:var(--soft);border-radius:10px;padding:10px 12px}
+.facts b{display:block;font-size:13px;color:var(--sub);font-weight:500}
+.tabs{display:flex;gap:6px;margin-bottom:6px}
+.tabs button{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+.hits{display:grid;gap:8px;margin-top:10px}
+.hit{display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:400;padding:10px 14px}
+.hit:hover{border-color:var(--ink)}
+.hit small{color:var(--sub)}
+.sel{background:var(--ink);color:#fff;border-radius:12px;padding:14px 16px;margin-bottom:6px}
+.sel small{opacity:.8}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px}
+.opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;font-weight:400;cursor:pointer;background:#fff}
+.opt input{width:auto;margin-top:5px}
+.opt:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--soft)}
+.opt b{display:block}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:400;min-height:40px;padding:6px 12px}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.req{color:var(--acc);font-size:13px;margin-left:4px}
+</style>
+<main id="viewAnswer" class="wrap">
+  <section class="card camp" id="campBox"><p>読み込み中…</p></section>
+
+  <section class="card" id="pickBox">
+    <h3>1. 講座を選ぶ</h3>
+    <div class="tabs" role="tablist">
+      <button id="tabGenre" role="tab" aria-selected="true">ジャンルから探す</button>
+      <button id="tabTeacher" role="tab" aria-selected="false">講師名で探す</button>
+    </div>
+    <div id="byGenre" class="grid2">
+      <div><label for="genreSel">ジャンル</label><select id="genreSel"></select></div>
+      <div><label for="courseSel">講座名</label><select id="courseSel" disabled><option value="">先にジャンルを選んでください</option></select></div>
+    </div>
+    <div id="byTeacher" class="hide">
+      <label for="teacherQ">講師名（一部だけでも検索できます）</label>
+      <input id="teacherQ" placeholder="例：山田" autocomplete="off">
+      <div id="teacherHits" class="hits"></div>
+    </div>
+  </section>
+
+  <form class="card hide" id="formBox" novalidate>
+    <h3>2. 回答を入力する</h3>
+    <div id="cards"></div>
+
+    <label for="respondent">回答者のお名前<span class="req">必須</span> <span class="hint">講師ご本人、または受付で入力した職員名</span></label>
+    <input id="respondent" autocomplete="name">
+
+    <div id="formErr"></div>
+    <div class="row" style="margin-top:18px">
+      <button type="submit" class="acc" id="submitBtn">この内容で送信する</button>
+      <button type="button" class="ghost" id="cancelBtn">講座を選び直す</button>
+    </div>
+  </form>
+
+  <section class="card hide" id="doneBox">
+    <h3>送信しました</h3>
+    <div id="doneSum"></div>
+    <div class="row" style="margin-top:14px">
+      <button id="nextBtn">続けて別の講座を入力する</button>
+    </div>
+  </section>
+</main>
+
+<!-- ===== 事務局画面 ===== -->
+<style>
+.subnav{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0 0}
+.subnav button{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.subnav button[aria-current=true]{background:var(--ink);color:#fff}
+.sum{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+.sum button{background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:400}
+.sum button b{font-size:20px;margin-left:6px}
+.sum button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.camps{display:grid;gap:8px}
+.campRow{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px 14px;flex-wrap:wrap}
+.campRow[data-cur=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.gchecks{display:flex;flex-wrap:wrap;gap:6px}
+.gchecks label{margin:0;font-weight:400;border:1px solid var(--line);border-radius:8px;padding:6px 10px;display:flex;gap:6px;align-items:center;background:#fff}
+.gchecks input{width:auto}
+textarea.code{font-family:ui-monospace,Consolas,monospace;font-size:12px;min-height:220px;white-space:pre}
+.modal{position:fixed;inset:0;background:rgba(6,34,46,.55);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto;z-index:10}
+.modal .card{max-width:760px;width:100%;margin:0}
+</style>
+<main id="viewAdmin" class="wrap hide">
+  <section class="card" id="loginBox">
+    <h3>事務局ログイン</h3>
+    <p class="hint">回答状況の確認、企画の設定、原稿の出力は職員のみ使えます。</p>
+    <div class="grid2">
+      <div><label for="lgEmail">メールアドレス</label><input id="lgEmail" type="email" autocomplete="username"></div>
+      <div><label for="lgPw">パスワード</label><input id="lgPw" type="password" autocomplete="current-password"></div>
+    </div>
+    <div id="lgErr"></div>
+    <div class="row" style="margin-top:14px"><button id="lgBtn">ログイン</button></div>
+  </section>
+
+  <div id="adminBody" class="hide">
+    <div class="row" style="justify-content:space-between;margin-top:16px">
+      <div class="row"><span class="hint">表示中の企画：</span><select id="curCamp" style="width:auto;min-width:260px"></select></div>
+      <button class="ghost small" id="logoutBtn">ログアウト</button>
+    </div>
+    <nav class="subnav">
+      <button data-p="pStatus" aria-current="true">回答状況</button>
+      <button data-p="pOut">原稿出力</button>
+      <button data-p="pCamp">企画の設定</button>
+      <button data-p="pCourse">講座データ</button>
+    </nav>
+
+    <!-- 回答状況 -->
+    <section class="card" id="pStatus">
+      <h3>回答状況</h3>
+      <div class="sum" id="stSum"></div>
+      <div class="grid2">
+        <div><label for="stGenre">ジャンル</label><select id="stGenre"></select></div>
+        <div><label for="stQ">講座名・講師名で絞り込み</label><input id="stQ" autocomplete="off"></div>
+      </div>
+      <p class="hint" style="margin:10px 0 0">「確認しない」にチェックを入れた講座は、講師・受付の回答画面に出なくなり、回答もできなくなります（次の企画以降も続きます。チェックを外せば元に戻ります）。代理入力は事務局からできます。</p>
+      <div class="row hide" id="stBulk" style="margin-top:8px"></div>
+      <div class="scroll" style="margin-top:12px"><table id="stTable"></table></div>
+    </section>
+
+    <!-- 原稿出力 -->
+    <section class="card hide" id="pOut">
+      <h3>原稿出力</h3>
+      <p class="hint">「参加する」と回答があり、対象日が入っている講座が載ります。</p>
+      <label>出力するジャンル</label>
+      <div class="gchecks" id="outGenres"></div>
+      <div id="outWarn"></div>
+      <div class="row" style="margin-top:14px">
+        <button id="outHp">HP用HTMLを作る</button>
+        <button id="outFlyer">チラシ入稿用データを作る</button>
+        <button class="ghost" id="outList">回答一覧（Excel用CSV）をダウンロード</button>
+      </div>
+      <div id="outArea"></div>
+
+      <details style="margin-top:20px">
+        <summary>環境依存文字の置き換え表（チラシ入稿用）</summary>
+        <p class="hint">チラシ入稿用データを作るときだけ置き換えます。1行に「元の文字=置き換え後」で書いてください。</p>
+        <textarea id="charmap" class="code" style="min-height:120px"></textarea>
+        <div class="row"><button class="small" id="saveMap">置き換え表を保存</button><span id="mapMsg" class="hint"></span></div>
+      </details>
+    </section>
+
+    <!-- 企画 -->
+    <section class="card hide" id="pCamp">
+      <h3>企画の設定</h3>
+      <div class="camps" id="campList"></div>
+      <div class="row" style="margin-top:12px"><button id="newCamp">新しい企画を作る</button></div>
+
+      <form id="campForm" class="hide" novalidate>
+        <h3 style="margin-top:22px" id="campFormTitle">企画</h3>
+        <div class="grid2">
+          <div style="grid-column:1/-1"><label for="cName">企画名</label><input id="cName" placeholder="例：2027年 春のおためしＤＡＹ"></div>
+          <div><label for="cStart">期間（開始）</label><input id="cStart" type="date"></div>
+          <div><label for="cEnd">期間（終了）</label><input id="cEnd" type="date"></div>
+          <div><label for="cDead">回答締切日</label><input id="cDead" type="date"></div>
+          <div><label for="cStatus">状態</label><select id="cStatus"><option value="draft">準備中（講師画面に出さない）</option><option value="open">受付中（講師が回答できる）</option><option value="closed">締切（回答できない）</option></select></div>
+          <div><label for="cFee">参加費（円）</label><input id="cFee" type="number" value="1100"></div>
+          <div><label for="cHon">講師謝礼（受講者1名あたり・円）</label><input id="cHon" type="number" value="550"></div>
+        </div>
+        <label>対象ジャンル <span class="hint">何も選ばなければ全ジャンルが対象です</span></label>
+        <div class="gchecks" id="cGenres"></div>
+        <label for="cNote">講師へのお知らせ <span class="hint">回答画面の上に表示されます</span></label>
+        <textarea id="cNote" placeholder="例：※インボイス登録の有無に関わらず上記金額になります。"></textarea>
+        <div id="cErr"></div>
+        <div class="row" style="margin-top:14px"><button type="submit" class="acc">保存する</button><button type="button" class="ghost" id="cCancel">閉じる</button></div>
+      </form>
+    </section>
+
+    <!-- 講座データ -->
+    <section class="card hide" id="pCourse">
+      <h3>講座データの取り込み</h3>
+      <p class="hint">原稿データのCSV（クラスコード・クラス名・開催週・曜日・開始時刻・講師名(別名優先)・講師名(本名)）を選んでください。Shift-JISでもUTF-8でも読めます。講座コードが18・20で始まる講座は取り込みません。</p>
+      <div id="courseInfo" class="msg"></div>
+      <input type="file" id="csvFile" accept=".csv,text/csv">
+      <div id="csvPreview"></div>
+    </section>
+  </div>
+</main>
+
+<div id="modal" class="modal hide" role="dialog" aria-modal="true"></div>
+
+<script>
+{
+/* ================= 設定 =================
+   Supabase の Project URL と anon key を入れてください。
+   空のままだと「デモモード」（このブラウザ内だけに保存）で動きます。 */
+const SUPABASE_URL = 'https://qqfthcownozlzudrjrgc.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_nk5gCaB9lSLRXwcapozcUg_KT6AcAOT';
+
+/* ジャンル（講座コード頭2桁）：HP用マクロと同じ順番・見出し・アンカー */
+const GENRES = [
+  ['01','文芸・教養','a1','a1'],['02','外国語','a1',null],['15','実務','a1',null],
+  ['03','美術','a2','a2'],['13','手芸','a2',null],['12','工芸','a2',null],
+  ['04','書道','a3','a3'],['08','趣味・暮らし','a3',null],['07','おしゃれ','a3',null],
+  ['09','音楽','a4','a4'],['06','邦楽・舞踊','a4',null],
+  ['05','茶道・生け花・フラワー','a5','a6'],
+  ['10','ダンス・バレエ','a6','a5'],['11','スポーツ・健康','a6',null],
+  ['16','ジュニア','a7','a7']
+];
+const GNAME = Object.fromEntries(GENRES.map(g=>[g[0],g[1]]));
+const SKIP_PREFIX = ['18','20'];
+const DEFAULT_MAP = '®=（R）\n©=（C）\n™=（TM）';
+const PART = {
+  yes_always:'参加する（今後も参加・案内不要）', yes_ask:'参加する（今後は都度確認）',
+  no_never:'参加しない（今後も参加しない）', no_ask:'参加しない（今後は都度確認）'
+};
+const DOW = ['日','月','火','水','木','金','土'];
+
+/* ================= ユーティリティ ================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const normName = s => String(s ?? '').replace(/[\s\u3000]+/g,' ').trim();
+const nameKey = s => String(s ?? '').replace(/[\s\u3000]/g,'');
+const splitNames = s => String(s ?? '').split(/[\/／]/).map(nameKey).filter(Boolean);
+const teacherLabel = c => normName(c.teacher_alias) || normName(c.teacher_real) || '';
+const teacherNamesOf = c => [...new Set([...splitNames(c.teacher_real), ...splitNames(c.teacher_alias)])].join('/');
+const sameTeacher = (a,b) => {
+  const A = splitNames(a), B = splitNames(b);
+  if (!A.length || !B.length) return true;
+  return A.some(x => B.includes(x));
+};
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parseYmd = s => { const [y,m,d] = String(s).split('-').map(Number); return new Date(y, m-1, d); };
+const md = s => { const d = parseYmd(s); return `${d.getMonth()+1}/${d.getDate()}`; };
+const mdJa = s => { const d = parseYmd(s); return `${d.getMonth()+1}月${d.getDate()}日（${DOW[d.getDay()]}）`; };
+const msg = (el, text, cls='') => { el.innerHTML = text ? `<div class="msg ${cls}">${esc(text)}</div>` : ''; };
+const timeKey = t => { const m = String(t||'').match(/(\d+):(\d+)/); return m ? (+m[1])*60 + (+m[2]) : 9999; };
+
+/* ================= データ層（Supabase またはデモ） ================= */
+const DEMO = !SUPABASE_URL || !window.supabase;
+const KEYS = { courses:['code'], campaigns:['id'], responses:['campaign_id','course_code'], overrides:['campaign_id','course_code'], settings:['key'], skip_courses:['course_code'] };
+let sb = null;
+const db = DEMO ? (() => {
+  let mem = {};
+  try { mem = JSON.parse(localStorage.getItem('otameshi-demo') || '{}'); } catch(e) {}
+  const save = () => { try { localStorage.setItem('otameshi-demo', JSON.stringify(mem)); } catch(e) {} };
+  const tbl = t => (mem[t] ||= []);
+  let authed = false;
+  return {
+    async list(t, eq={}) { return tbl(t).filter(r => Object.entries(eq).every(([k,v]) => r[k] === v)).map(r => ({...r})); },
+    async upsert(t, rows) {
+      const k = KEYS[t], now = new Date().toISOString();
+      for (const r0 of rows) {
+        const r = {...r0};
+        if (t === 'campaigns' && !r.id) r.id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+        const i = tbl(t).findIndex(x => k.every(f => x[f] === r[f]));
+        if (i >= 0) tbl(t)[i] = {...tbl(t)[i], ...r, updated_at: now};
+        else tbl(t).push({created_at: now, updated_at: now, ...r});
+      }
+      save(); return rows;
+    },
+    async remove(t, eq) { mem[t] = tbl(t).filter(r => !Object.entries(eq).every(([k,v]) => r[k] === v)); save(); },
+    async signIn() { authed = true; return null; },
+    async signOut() { authed = false; },
+    async session() { return authed; }
+  };
+})() : (() => {
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const chk = ({data, error}) => { if (error) throw new Error(error.message); return data; };
+  return {
+    async list(t, eq={}) {
+      const out = [];
+      for (let from = 0; ; from += 1000) {
+        let q = sb.from(t).select('*').range(from, from + 999);
+        for (const [k,v] of Object.entries(eq)) q = q.eq(k, v);
+        const d = chk(await q); out.push(...d);
+        if (d.length < 1000) return out;
+      }
+    },
+    async upsert(t, rows) {
+      for (let i = 0; i < rows.length; i += 300) {
+        const part = rows.slice(i, i+300).map(r => ({...r, ...(t==='responses'||t==='courses' ? {updated_at:new Date().toISOString()} : {})}));
+        chk(await sb.from(t).upsert(part, {onConflict: KEYS[t].join(',')}));
+      }
+      return rows;
+    },
+    async remove(t, eq) { let q = sb.from(t).delete(); for (const [k,v] of Object.entries(eq)) q = q.eq(k, v); chk(await q); },
+    async signIn(email, pw) { const {error} = await sb.auth.signInWithPassword({email, password: pw}); return error ? error.message : null; },
+    async signOut() { await sb.auth.signOut(); },
+    async session() { const {data} = await sb.auth.getSession(); return !!data.session; }
+  };
+})();
+if (DEMO) $('demo').classList.remove('hide');
+
+/* ================= 状態 ================= */
+const S = { skip: new Set(), courses: [], campaigns: [], open: null, sel: null, date: '', prevHits: '', admin: { cur: null, responses: [], allResponses: [], overrides: [], filter: '' } };
+const courseMap = () => Object.fromEntries(S.courses.map(c => [c.code, c]));
+const inCampaign = (c, camp) => c.active !== false && (!camp?.genres?.length || camp.genres.includes(c.genre));
+const answerable = (c, camp) => inCampaign(c, camp) && !S.skip.has(c.code);
+const genreOrder = code => { const i = GENRES.findIndex(g => g[0] === code); return i < 0 ? 99 : i; };
+const sortCourses = a => a.sort((x,y) => genreOrder(x.genre) - genreOrder(y.genre) || x.code.localeCompare(y.code));
+
+/* 前回までの回答から引き継ぎ状態を決める */
+function carryFor(code, camp, allResp, campaigns, course) {
+  const startOf = id => campaigns.find(c => c.id === id)?.start_date || '';
+  const prev = allResp
+    .filter(r => r.course_code === code && r.campaign_id !== camp.id && startOf(r.campaign_id) < camp.start_date)
+    .sort((a,b) => startOf(b.campaign_id).localeCompare(startOf(a.campaign_id)))[0];
+  if (!prev) return { kind: 'none' };
+  if (!sameTeacher(prev.teacher_names, teacherNamesOf(course))) return { kind: 'changed', prev };
+  if (prev.participation === 'no_never') return { kind: 'never', prev };
+  if (prev.participation === 'yes_always') return { kind: 'always', prev };
+  return { kind: 'ask', prev };
+}
+
+/* 回答状況の判定 */
+function statusOf(course, camp, resp, ov, carry) {
+  if (!resp && S.skip.has(course.code)) return ['確認しない（事務局設定）', 'b-no', 'skip'];
+  if (resp) {
+    if (resp.participation.startsWith('yes')) return resp.trial_date ? ['参加', 'b-ok', 'yes'] : ['参加・対象日未入力', 'b-wait', 'yesnodate'];
+    return ['不参加', 'b-no', 'no'];
+  }
+  if (ov === 'exclude') return ['対象外（事務局で除外）', 'b-no', 'excluded'];
+  if (ov !== 'ask') {
+    if (carry.kind === 'never') return ['対象外（今後も参加しない）', 'b-no', 'excluded'];
+    if (carry.kind === 'always') return ['参加確定・日程確認待ち', 'b-wait', 'confirmed'];
+  }
+  return ['未回答', 'b-ask', 'none'];
+}
+
+/* 開催週・曜日から期間内の候補日 */
+function candidateDates(week, day, camp) {
+  const di = DOW.indexOf(String(day||'').trim().charAt(0));
+  if (di < 0 || !camp) return [];
+  const nums = { '①':1,'②':2,'③':3,'④':4,'⑤':5 };
+  const ws = [...String(week||'')].map(ch => nums[ch]).filter(Boolean);
+  const every = !ws.length;
+  const out = [];
+  for (let d = parseYmd(camp.start_date); d <= parseYmd(camp.end_date); d.setDate(d.getDate()+1)) {
+    if (d.getDay() !== di) continue;
+    const nth = Math.ceil(d.getDate() / 7);
+    if (every || ws.includes(nth)) out.push(ymd(d));
+  }
+  return out;
+}
+
+/* ================= 初期読み込み ================= */
+async function loadBase() {
+  let sk;
+  [S.courses, S.campaigns, sk] = await Promise.all([db.list('courses'), db.list('campaigns'), db.list('skip_courses').catch(() => [])]);
+  S.skip = new Set(sk.map(x => x.course_code));
+  sortCourses(S.courses);
+  S.campaigns.sort((a,b) => String(b.start_date).localeCompare(String(a.start_date)));
+  S.open = S.campaigns.find(c => c.status === 'open') || null;
+}
+
+/* ================= 回答画面 ================= */
+function renderCampaign() {
+  const c = S.open, box = $('campBox');
+  if (!c) {
+    box.innerHTML = '<h2>現在受付中の企画はありません</h2><p class="hint">事務局で企画を「受付中」にすると、ここに表示されます。</p>';
+    $('pickBox').classList.add('hide'); return;
+  }
+  $('pickBox').classList.remove('hide');
+  const gl = c.genres?.length ? c.genres.map(g => GNAME[g] || g).join('・') : '全ジャンル';
+  box.innerHTML = `<h2>${esc(c.name)}</h2>
+    <p>期間中の通常講座内で1回、おためし体験を受け入れていただける講座を募集しています。</p>
+    <div class="facts">
+      <div><b>期間</b>${esc(mdJa(c.start_date))}〜${esc(mdJa(c.end_date))}</div>
+      <div><b>対象講座</b>${esc(gl)}</div>
+      <div><b>参加費</b>1回 ${Number(c.fee||0).toLocaleString()}円（税込）<span class="hint">教材費は別途徴収可</span></div>
+      <div><b>講師謝礼</b>受講者1名あたり ${Number(c.honorarium||0).toLocaleString()}円（税込）</div>
+      ${c.answer_deadline ? `<div><b>回答締切</b>${esc(mdJa(c.answer_deadline))}</div>` : ''}
+    </div>
+    ${c.note ? `<p class="msg">${esc(c.note).replace(/\n/g,'<br>')}</p>` : ''}`;
+  const gs = [...new Set(S.courses.filter(x => answerable(x, c)).map(x => x.genre))];
+  $('genreSel').innerHTML = '<option value="">選んでください</option>' + GENRES.filter(g => gs.includes(g[0])).map(g => `<option value="${g[0]}">${esc(g[1])}</option>`).join('');
+}
+
+function fillCourses() {
+  const g = $('genreSel').value, sel = $('courseSel');
+  if (!g) { sel.disabled = true; sel.innerHTML = '<option value="">先にジャンルを選んでください</option>'; return; }
+  const list = S.courses.filter(c => c.genre === g && answerable(c, S.open));
+  sel.disabled = false;
+  sel.innerHTML = '<option value="">選んでください</option>' + list.map(c => `<option value="${esc(c.code)}">${esc(c.name)}（${esc(c.week||'')} ${esc(c.day||'')} ${esc(c.time||'')}）</option>`).join('');
+}
+
+function searchTeacher() {
+  const q = nameKey($('teacherQ').value), box = $('teacherHits');
+  if (!q) { box.innerHTML = ''; return; }
+  const hits = S.courses.filter(c => answerable(c, S.open) && (nameKey(c.teacher_alias).includes(q) || nameKey(c.teacher_real).includes(q)));
+  if (!hits.length) { box.innerHTML = '<p class="hint">見つかりませんでした。ジャンルから探すこともできます。</p>'; return; }
+  box.innerHTML = `<p class="hint" style="margin:0">回答する講座にチェックを入れて「まとめて入力する」を押してください。複数の講座を1ページで入力できます。</p>
+    <div class="row"><button type="button" class="small ghost" id="chkAll">表示中をすべて選ぶ</button><button type="button" class="small acc" id="multiGo" disabled>選んだ講座をまとめて入力する</button></div>`
+    + hits.slice(0, 60).map(c => `<label class="hit" style="margin:0;cursor:pointer"><span class="row" style="gap:12px;flex-wrap:nowrap"><input type="checkbox" value="${esc(c.code)}" style="width:22px;height:22px;flex:none"><span>${esc(c.name)}<br><small>${esc(teacherLabel(c))}・${esc(GNAME[c.genre]||'')}</small></span></span><small style="white-space:nowrap">${esc(c.week||'')} ${esc(c.day||'')} ${esc(c.time||'')}</small></label>`).join('')
+    + (hits.length > 60 ? '<p class="hint">60件まで表示しています。名前をもう少し入れてください。</p>' : '');
+}
+function syncMulti() {
+  const n = $('teacherHits').querySelectorAll('input:checked').length, b = $('multiGo');
+  if (b) { b.disabled = !n; b.textContent = n ? `選んだ${n}講座をまとめて入力する` : '選んだ講座をまとめて入力する'; }
+}
+
+const CARD = i => `
+  <label>おためし体験への参加<span class="req">必須</span></label>
+  <div class="opts">
+    ${Object.entries({yes_always:['参加する','今後も参加するので、次回から案内は不要'], yes_ask:['参加する','今後の参加は都度確認してほしい'], no_never:['参加しない','今後も参加しない'], no_ask:['参加しない','今後の参加は都度確認してほしい']})
+      .map(([v,[t,h]]) => `<label class="opt"><input type="radio" name="part-${i}" value="${v}"><span><b>${t}</b><span class="hint">${h}</span></span></label>`).join('')}
+  </div>
+  <div class="yesF hide">
+    <label>対象日<span class="req">必須</span> <span class="hint">講座データは前の期の日程から推測しています。日程が変わる場合や、イレギュラーな日程の場合は「ほかの日を選ぶ」から選んでください。</span></label>
+    <div class="chips dChips"></div>
+    <div class="row" style="margin-top:8px"><span class="hint">ほかの日を選ぶ：</span><input type="date" class="dOther" style="width:auto"></div>
+    <details class="sched" style="margin-top:14px">
+      <summary>曜日・開催週・開始時刻が新しい期で変わる場合はこちら</summary>
+      <div class="grid2">
+        <div><label>開催週</label><input class="fWeek" placeholder="例：①③ / 毎週"></div>
+        <div><label>曜日</label><select class="fDay"><option></option>${'月火水木金土日'.split('').map(d => `<option>${d}</option>`).join('')}</select></div>
+        <div><label>開始時刻</label><input class="fTime" placeholder="例：13:00"></div>
+      </div>
+    </details>
+    <label>内容・作品等</label>
+    <textarea class="fContent" placeholder="例：はじめての方向けに、基本の筆づかいを体験します"></textarea>
+    <label>教材費 <span class="hint">任意</span></label>
+    <div class="row">
+      <label class="opt" style="flex:0 0 auto"><input type="radio" name="fee-${i}" value="none"> なし</label>
+      <label class="opt" style="flex:0 0 auto"><input type="radio" name="fee-${i}" value="yes"> あり</label>
+      <span class="row feeBox hide" style="gap:6px">お一人様1回 <input class="fFee" type="number" min="0" step="10" style="width:120px" inputmode="numeric"> 円</span>
+    </div>
+    <label>受付締切日 <span class="hint">任意。教材手配などの都合で、事前の締切が必要な場合</span></label>
+    <div class="row" style="gap:6px"><input class="fDead" type="number" min="0" style="width:100px" inputmode="numeric"> 日前まで</div>
+    <label>持ち物・服装・注意事項</label>
+    <textarea class="fBelong" placeholder="例：動きやすい服装、タオル、飲み物"></textarea>
+  </div>
+  <label>その他・備考 <span class="hint">任意。事務局への連絡事項など、自由にお書きください</span></label>
+  <textarea class="fNote" placeholder="例：体験の受け入れは2名までにしてください"></textarea>`;
+
+async function openForm(codes, opts = {}) {
+  codes = [].concat(codes);
+  const cm = courseMap(), camp = opts.camp || S.open;
+  const courses = codes.map(c => cm[c]).filter(Boolean); if (!courses.length) return;
+  const [campResp, all] = await Promise.all([db.list('responses', {campaign_id: camp.id}), db.list('responses')]);
+  S.sel = { camp, admin: !!opts.admin, cards: [] };
+  const box = $('cards');
+  box.innerHTML = courses.map((c, i) => `<section class="ccard" data-i="${i}" style="${i ? 'border-top:2px dashed var(--line);margin-top:22px;padding-top:18px' : ''}">
+      <div class="sel"><b>${courses.length > 1 ? `${i+1}/${courses.length}　` : ''}${esc(c.name)}</b><br><small>${esc(teacherLabel(c))}｜${esc(c.week||'')} ${esc(c.day||'')} ${esc(c.time||'')}｜講座コード ${esc(c.code)}</small></div>
+      <div class="cMsg"></div>
+      ${i ? '<div class="row" style="margin-top:10px"><button type="button" class="small ghost cCopy">1つ目の講座と同じ内容をコピーする</button></div>' : ''}
+      ${CARD(i)}
+    </section>`).join('');
+  courses.forEach((c, i) => {
+    const el = box.children[i];
+    const r = campResp.find(x => x.course_code === c.code);
+    const carry = carryFor(c.code, camp, all, S.campaigns, c);
+    let m = '';
+    if (r) m = `<div class="msg">この講座は${esc(new Date(r.updated_at||r.created_at).toLocaleDateString('ja-JP'))}に回答済みです。内容を直して送信すると上書きされます。</div>`;
+    else if (carry.kind === 'always') m = '<div class="msg warn">前回「今後も参加する（案内不要）」と回答いただいています。今回は対象日（日程）だけご確認ください。</div>';
+    else if (carry.kind === 'never') m = '<div class="msg">前回「今後も参加しない」と回答いただいています。今回参加される場合だけ入力してください。</div>';
+    el.querySelector('.cMsg').innerHTML = m;
+    const src = r || (carry.kind === 'always' ? carry.prev : null);
+    const q = sel => el.querySelector(sel);
+    if (src) {
+      q(`input[value=${r ? r.participation : 'yes_always'}]`).checked = true;
+      q('.fContent').value = src.content || '';
+      if (src.fee_type) q(`input[name=fee-${i}][value=${src.fee_type}]`).checked = true;
+      q('.fFee').value = src.fee_amount ?? ''; q('.fDead').value = src.deadline_days ?? ''; q('.fBelong').value = src.belongings || '';
+    }
+    q('.fNote').value = r?.note || '';
+    q('.fWeek').value = r?.week_new || ''; q('.fDay').value = r?.day_new || ''; q('.fTime').value = r?.time_new || '';
+    q('.sched').open = !!(r && (r.week_new || r.day_new || r.time_new));
+    S.sel.cards[i] = { course: c, date: r?.trial_date || '', el };
+    renderDates(i); syncCard(i);
+  });
+  const prevName = campResp.find(x => codes.includes(x.course_code))?.respondent;
+  $('respondent').value = prevName || (opts.admin ? '' : (localStorage.getItem('otameshi-name') || ''));
+  $('submitBtn').textContent = courses.length > 1 ? `${courses.length}講座分をまとめて送信する` : 'この内容で送信する';
+  $('formErr').innerHTML = '';
+  const form = $('formBox');
+  form.classList.remove('hide'); $('doneBox').classList.add('hide');
+  if (opts.admin) openModal(form); else form.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function renderDates(i) {
+  const k = S.sel.cards[i], el = k.el, camp = S.sel.camp;
+  const week = el.querySelector('.fWeek').value.trim() || k.course.week, day = el.querySelector('.fDay').value || k.course.day;
+  const ds = candidateDates(week, day, camp);
+  if (k.date && !ds.includes(k.date)) { ds.push(k.date); ds.sort(); }
+  el.querySelector('.dChips').innerHTML = ds.length ? ds.map(d => `<button type="button" class="chip" data-d="${d}" aria-pressed="${d === k.date}">${esc(mdJa(d))}</button>`).join('') : '<span class="hint">候補日が出せませんでした。「ほかの日を選ぶ」から選んでください。</span>';
+  const o = el.querySelector('.dOther'); o.min = camp.start_date; o.max = camp.end_date; o.value = '';
+}
+
+function syncCard(i) {
+  const el = S.sel.cards[i].el;
+  const p = el.querySelector(`input[name=part-${i}]:checked`)?.value || '';
+  el.querySelector('.yesF').classList.toggle('hide', !p.startsWith('yes'));
+  el.querySelector('.feeBox').classList.toggle('hide', el.querySelector(`input[name=fee-${i}]:checked`)?.value !== 'yes');
+}
+
+function copyFirst(i) {
+  const a = S.sel.cards[0].el, b = S.sel.cards[i].el;
+  const p = a.querySelector('input[name=part-0]:checked')?.value;
+  if (p) b.querySelector(`input[name=part-${i}][value=${p}]`).checked = true;
+  const f = a.querySelector('input[name=fee-0]:checked')?.value;
+  b.querySelectorAll(`input[name=fee-${i}]`).forEach(x => x.checked = x.value === f);
+  for (const c of ['.fContent','.fFee','.fDead','.fBelong','.fNote']) b.querySelector(c).value = a.querySelector(c).value;
+  syncCard(i);
+}
+
+async function submitForm(e) {
+  e.preventDefault();
+  const err = $('formErr'), name = $('respondent').value.trim();
+  const { camp, admin, cards } = S.sel;
+  const num = v => v === '' || v == null ? null : Number(v);
+  const rows = [];
+  for (let i = 0; i < cards.length; i++) {
+    const { course, date, el } = cards[i], q = s => el.querySelector(s);
+    const label = cards.length > 1 ? `「${course.name}」：` : '';
+    const p = q(`input[name=part-${i}]:checked`)?.value;
+    if (!p) { el.scrollIntoView({behavior:'smooth'}); return msg(err, label + '参加するかどうかを選んでください。', 'err'); }
+    const yes = p.startsWith('yes');
+    if (yes && !date) { el.scrollIntoView({behavior:'smooth'}); return msg(err, label + '対象日を選んでください。', 'err'); }
+    const fee = q(`input[name=fee-${i}]:checked`)?.value || null;
+    const w = q('.fWeek').value.trim(), d = q('.fDay').value, t = q('.fTime').value.trim();
+    rows.push({
+      campaign_id: camp.id, course_code: course.code, participation: p,
+      trial_date: yes ? date : null,
+      week_new: yes && w && w !== course.week ? w : null,
+      day_new: yes && d && d !== course.day ? d : null,
+      time_new: yes && t && t !== course.time ? t : null,
+      content: yes ? q('.fContent').value.trim() : null,
+      fee_type: yes ? fee : null, fee_amount: yes && fee === 'yes' ? num(q('.fFee').value) : null,
+      deadline_days: yes ? num(q('.fDead').value) : null,
+      belongings: yes ? q('.fBelong').value.trim() : null,
+      note: q('.fNote').value.trim() || null,
+      respondent: name, teacher_names: teacherNamesOf(course)
+    });
+  }
+  if (!name) return msg(err, '回答者のお名前を入力してください。', 'err');
+  $('submitBtn').disabled = true;
+  try { await db.upsert('responses', rows); }
+  catch (ex) { $('submitBtn').disabled = false; return msg(err, '送信できませんでした：' + ex.message + '（受付期間が終わっている可能性があります）', 'err'); }
+  $('submitBtn').disabled = false;
+  if (admin) { closeModal(); await loadAdminData(); renderStatus(); return; }
+  try { localStorage.setItem('otameshi-name', name); } catch(e) {}
+  $('formBox').classList.add('hide');
+  $('doneSum').innerHTML = rows.map((r, i) => `<p><b>${esc(cards[i].course.name)}</b><br>${esc(PART[r.participation])}${r.trial_date ? `<br>対象日：${esc(mdJa(r.trial_date))}` : ''}</p>`).join('')
+    + '<p class="hint">内容を直したいときは、もう一度同じ講座を選んで送信してください。</p>';
+  $('doneBox').classList.remove('hide');
+  $('doneBox').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+/* ================= モーダル（事務局で回答を編集） ================= */
+const formHome = $('formBox').parentNode, formNext = $('doneBox');
+function openModal(el) { const m = $('modal'); m.innerHTML = ''; m.appendChild(el); el.classList.remove('hide'); m.classList.remove('hide'); }
+function closeModal() { const m = $('modal'); const f = $('formBox'); f.classList.add('hide'); formHome.insertBefore(f, formNext); m.classList.add('hide'); }
+
+/* ================= 事務局 ================= */
+async function loadAdminData() {
+  await loadBase();
+  const cur = S.campaigns.find(c => c.id === S.admin.cur?.id) || S.open || S.campaigns[0] || null;
+  S.admin.cur = cur;
+  [S.admin.allResponses, S.admin.overrides] = await Promise.all([db.list('responses'), cur ? db.list('overrides', {campaign_id: cur.id}) : []]);
+  S.admin.responses = cur ? S.admin.allResponses.filter(r => r.campaign_id === cur.id) : [];
+  $('curCamp').innerHTML = S.campaigns.length ? S.campaigns.map(c => `<option value="${c.id}" ${c.id === cur?.id ? 'selected' : ''}>${esc(c.name)}（${esc({draft:'準備中',open:'受付中',closed:'締切'}[c.status])}）</option>`).join('') : '<option>企画がまだありません</option>';
+}
+
+function statusRows() {
+  const cur = S.admin.cur; if (!cur) return [];
+  const rm = Object.fromEntries(S.admin.responses.map(r => [r.course_code, r]));
+  const om = Object.fromEntries(S.admin.overrides.map(o => [o.course_code, o.status]));
+  const codes = new Set([...S.courses.filter(c => inCampaign(c, cur)).map(c => c.code), ...Object.keys(rm)]);
+  const cm = courseMap();
+  return [...codes].map(code => cm[code]).filter(Boolean).map(c => {
+    const r = rm[c.code], carry = carryFor(c.code, cur, S.admin.allResponses, S.campaigns, c);
+    const st = statusOf(c, cur, r, om[c.code], carry);
+    return { c, r, carry, ov: om[c.code], st };
+  });
+}
+
+function renderStatus() {
+  const cur = S.admin.cur, tb = $('stTable');
+  if (!cur) { $('stSum').innerHTML = ''; tb.innerHTML = '<tr><td>「企画の設定」から企画を作ってください。</td></tr>'; return; }
+  const rows = statusRows();
+  const groups = [['all','全体'],['yes','参加'],['yesnodate','対象日未入力'],['confirmed','日程確認待ち'],['none','未回答'],['no','不参加'],['excluded','対象外'],['skip','確認しない']];
+  const cnt = k => k === 'all' ? rows.length : rows.filter(x => x.st[2] === k).length;
+  $('stSum').innerHTML = groups.map(([k,l]) => `<button type="button" data-k="${k}" aria-pressed="${(S.admin.filter||'all') === k}">${l}<b>${cnt(k)}</b></button>`).join('');
+  const g = $('stGenre').value, q = nameKey($('stQ').value), f = S.admin.filter || 'all';
+  const vis = rows.filter(x => (f === 'all' || x.st[2] === f) && (!g || x.c.genre === g) && (!q || [x.c.name, x.c.teacher_alias, x.c.teacher_real, x.c.code].some(v => nameKey(v).includes(q))));
+  const bulk = $('stBulk');
+  bulk.classList.toggle('hide', !(g || q));
+  if (g || q) bulk.innerHTML = `<span class="hint">絞り込み中の${vis.length}講座を</span><button type="button" class="small ghost" data-bulk="on">まとめて「確認しない」にする</button><button type="button" class="small ghost" data-bulk="off">まとめて解除する</button>`;
+  S.admin.vis = vis.map(x => x.c.code);
+  tb.innerHTML = '<thead><tr><th>講座</th><th>講師</th><th>状態</th><th>対象日</th><th>内容・教材費・備考</th><th>回答者・日時</th><th></th></tr></thead><tbody>' +
+    vis.map(({c, r, carry, ov, st}) => {
+      const sched = r && (r.week_new || r.day_new || r.time_new) ? `<br><span class="badge b-wait">日程変更：${esc([r.week_new||c.week, r.day_new||c.day, r.time_new||c.time].join(' '))}</span>` : '';
+      const ch = carry.kind === 'changed' && !r ? ' <span class="badge">講師交代</span>' : '';
+      const ovSel = r ? '' : `<select data-ov="${esc(c.code)}" style="width:auto;padding:4px 8px;font-size:13px"><option value="">自動</option><option value="ask" ${ov==='ask'?'selected':''}>要確認にする</option><option value="exclude" ${ov==='exclude'?'selected':''}>対象外にする</option></select>`;
+      return `<tr>
+        <td>${esc(c.name)}<br><span class="hint">${esc(c.code)}｜${esc(c.week||'')} ${esc(c.day||'')} ${esc(c.time||'')}</span>${sched}</td>
+        <td>${esc(teacherLabel(c))}</td>
+        <td><span class="badge ${st[1]}">${esc(st[0])}</span>${ch}${r && S.skip.has(c.code) ? ' <span class="badge b-no">確認しない設定</span>' : ''}${r ? `<br><span class="hint">${esc(PART[r.participation])}</span>` : ''}</td>
+        <td>${r?.trial_date ? esc(mdJa(r.trial_date)) : ''}${r ? `<br><label class="hint" style="margin:4px 0 0;font-weight:400"><input type="checkbox" data-star="${esc(c.code)}" ${r.star ? 'checked' : ''} style="width:auto"> 新設★</label>` : ''}</td>
+        <td>${esc(r?.content || '')}${r?.fee_type === 'yes' ? `<br>教材費 ${esc(r.fee_amount ?? '')}円` : ''}${r?.deadline_days != null ? `<br>受付締切 ${esc(r.deadline_days)}日前` : ''}${r?.belongings ? `<br><span class="hint">持ち物等：${esc(r.belongings)}</span>` : ''}${r?.note ? `<br><span class="badge b-wait">備考</span> ${esc(r.note)}` : ''}</td>
+        <td>${r ? `${esc(r.respondent||'')}<br><span class="hint">${esc(new Date(r.updated_at||r.created_at).toLocaleString('ja-JP'))}</span>` : ''}</td>
+        <td><button type="button" class="small ghost" data-edit="${esc(c.code)}">${r ? '編集' : '代理入力'}</button>${ovSel && !S.skip.has(c.code) ? '<br>' + ovSel : ''}<br><label class="hint" style="margin:6px 0 0;font-weight:400;white-space:nowrap"><input type="checkbox" data-skip="${esc(c.code)}" ${S.skip.has(c.code) ? 'checked' : ''} style="width:auto"> 確認しない</label></td>
+      </tr>`;
+    }).join('') + '</tbody>';
+  if (!vis.length) tb.innerHTML += '<tr><td colspan="7" class="hint">該当する講座はありません。</td></tr>';
+}
+
+/* ----- 企画 ----- */
+function renderCampList() {
+  $('campList').innerHTML = S.campaigns.length ? S.campaigns.map(c => `<div class="campRow" data-cur="${c.id === S.admin.cur?.id}">
+      <div><b>${esc(c.name)}</b> <span class="badge ${c.status==='open'?'b-ok':c.status==='closed'?'b-no':'b-wait'}">${esc({draft:'準備中',open:'受付中',closed:'締切'}[c.status])}</span><br>
+      <span class="hint">${esc(mdJa(c.start_date))}〜${esc(mdJa(c.end_date))}｜${c.genres?.length ? esc(c.genres.map(g => GNAME[g]||g).join('・')) : '全ジャンル'}</span></div>
+      <button type="button" class="small ghost" data-camp="${c.id}">編集</button></div>`).join('') : '<p class="hint">まだ企画がありません。</p>';
+}
+let editingCamp = null;
+function openCampForm(c) {
+  editingCamp = c || null;
+  $('campFormTitle').textContent = c ? '企画を編集' : '新しい企画';
+  $('cName').value = c?.name || ''; $('cStart').value = c?.start_date || ''; $('cEnd').value = c?.end_date || '';
+  $('cDead').value = c?.answer_deadline || ''; $('cStatus').value = c?.status || 'draft';
+  $('cFee').value = c?.fee ?? 1100; $('cHon').value = c?.honorarium ?? 550; $('cNote').value = c?.note || '※インボイス登録の有無に関わらず上記金額になります。';
+  $('cGenres').innerHTML = GENRES.map(g => `<label><input type="checkbox" value="${g[0]}" ${c?.genres?.includes(g[0]) ? 'checked' : ''}> ${esc(g[1])}</label>`).join('');
+  $('cErr').innerHTML = '';
+  $('campForm').classList.remove('hide');
+  $('campForm').scrollIntoView({behavior:'smooth', block:'start'});
+}
+async function saveCamp(e) {
+  e.preventDefault();
+  const v = { name: $('cName').value.trim(), start_date: $('cStart').value, end_date: $('cEnd').value, answer_deadline: $('cDead').value || null,
+    status: $('cStatus').value, fee: Number($('cFee').value || 0), honorarium: Number($('cHon').value || 0),
+    genres: [...$('cGenres').querySelectorAll('input:checked')].map(i => i.value), note: $('cNote').value.trim() };
+  if (!v.name || !v.start_date || !v.end_date) return msg($('cErr'), '企画名と期間を入力してください。', 'err');
+  if (v.end_date < v.start_date) return msg($('cErr'), '期間の終了日が開始日より前になっています。', 'err');
+  if (v.status === 'open' && S.campaigns.some(c => c.status === 'open' && c.id !== editingCamp?.id)) return msg($('cErr'), 'ほかに「受付中」の企画があります。先にそちらを「締切」にしてください（講師画面には受付中の企画が1つだけ出ます）。', 'err');
+  if (editingCamp) v.id = editingCamp.id;
+  try { await db.upsert('campaigns', [v]); } catch (ex) { return msg($('cErr'), '保存できませんでした：' + ex.message, 'err'); }
+  $('campForm').classList.add('hide');
+  await loadAdminData();
+  if (!editingCamp) { S.admin.cur = S.campaigns.find(c => c.name === v.name && c.start_date === v.start_date) || S.admin.cur; await loadAdminData(); }
+  renderCampList(); renderStatus(); renderOutGenres();
+  await loadBase(); renderCampaign();
+}
+
+/* ----- 原稿出力 ----- */
+function renderOutGenres() {
+  const cur = S.admin.cur;
+  $('outGenres').innerHTML = GENRES.map(g => `<label><input type="checkbox" value="${g[0]}" ${!cur || !cur.genres?.length || cur.genres.includes(g[0]) ? 'checked' : ''}> ${esc(g[1])}</label>`).join('');
+}
+function outRows() {
+  const gs = [...$('outGenres').querySelectorAll('input:checked')].map(i => i.value);
+  const all = statusRows();
+  const items = all.filter(x => x.r && x.r.participation.startsWith('yes') && gs.includes(x.c.genre));
+  const noDate = items.filter(x => !x.r.trial_date);
+  const confirmed = all.filter(x => x.st[2] === 'confirmed' && gs.includes(x.c.genre));
+  const warn = [];
+  if (noDate.length) warn.push(`対象日が未入力の参加講座が${noDate.length}件あり、原稿に載っていません。`);
+  if (confirmed.length) warn.push(`「参加確定・日程確認待ち」の講座が${confirmed.length}件あります（対象日が届くまで原稿には載りません）。`);
+  $('outWarn').innerHTML = warn.map(w => `<div class="msg warn">${esc(w)}</div>`).join('');
+  return items.filter(x => x.r.trial_date).map(({c, r}) => ({
+    code: c.code, genre: c.genre, name: c.name, date: r.trial_date,
+    week: r.week_new || c.week || '', day: r.day_new || c.day || '', time: r.time_new || c.time || '', star: !!r.star, r, c
+  }));
+}
+function buildHp(items) {
+  const nl = '\r\n', star = '<span style="color: #dc143c;"><b>★</b></span>';
+  const safe = s => String(s).replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  let h = '<div class="course-table-wrap">' + nl;
+  for (const [code, name, cls, anchor] of GENRES) {
+    const list = items.filter(x => x.genre === code).sort((a,b) => a.date.localeCompare(b.date) || timeKey(a.time) - timeKey(b.time));
+    if (!list.length) continue;
+    h += `<div class="course-group">${anchor ? `<a name="${anchor}" class="anchor"></a>` : ''}<div class="course-group-name group-${cls}">${name}</div><div class="course-grid">` + nl;
+    for (const x of list) {
+      const d = parseYmd(x.date), m = d.getMonth()+1, dd = d.getDate();
+      const ds = `${m}/${dd}` + (m < 10 && dd < 10 ? '&nbsp;&nbsp;' : '');
+      const code8 = x.code.replace(/-/g,'');
+      h += `<div class="course-box"><div class="course-line"><span class="class-name"><span class="trial-date">${ds}</span><a href="https://www.ync.ne.jp/jiyugaoka/latest/${code8}.htm">${x.star ? star : ''}${safe(x.name)}</a></span><span class="course-info">${safe(x.week)} ${safe(x.day)}</span><span class="course-info2">${safe(x.time)}</span></div></div>` + nl;
+    }
+    if (list.length % 2 === 1) h += '<div class="course-box"><div class="course-line empty"></div></div>' + nl;
+    h += '</div></div>' + nl;
+  }
+  return h + '</div>' + nl;
+}
+let charMap = DEFAULT_MAP;
+const parseMap = t => t.split(/\r?\n/).map(l => l.split('=')).filter(p => p.length >= 2 && p[0]).map(([a, ...b]) => [a, b.join('=')]);
+const flyerText = s => parseMap(charMap).reduce((v, [a, b]) => v.split(a).join(b), String(s ?? ''));
+function buildFlyer(items) {
+  const wd = d => { const i = '月火水木金土日'.indexOf(String(d).charAt(0)); return i < 0 ? 9 : i; };
+  const out = [], changed = [];
+  for (const [code, name] of GENRES) {
+    const list = items.filter(x => x.genre === code).sort((a,b) => wd(a.day) - wd(b.day) || timeKey(a.time) - timeKey(b.time) || a.date.localeCompare(b.date));
+    if (!list.length) continue;
+    out.push({ head: name });
+    for (const x of list) {
+      const nm = flyerText(x.name);
+      if (nm !== x.name) changed.push([x.name, nm]);
+      const d = parseYmd(x.date);
+      out.push({ cells: [`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`, nm, (x.week === '毎週' ? '毎' : flyerText(x.week)) + (x.star ? '★' : ''), x.day, x.time] });
+    }
+  }
+  return { out, changed };
+}
+const csvCell = v => { const s = String(v ?? ''); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
+function download(name, text) {
+  const blob = new Blob(['\ufeff' + text], {type: 'text/csv;charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+async function copyText(text, btn) {
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'コピーしました'; }
+  catch (e) { btn.textContent = 'コピーできませんでした。下の欄を選択してコピーしてください'; }
+  setTimeout(() => btn.textContent = 'コピー', 2500);
+}
+
+/* ----- 講座CSV取り込み ----- */
+function parseCsv(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i+1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i+1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim() !== ''));
+}
+function decode(buf) {
+  try { return new TextDecoder('utf-8', {fatal: true}).decode(buf).replace(/^\ufeff/, ''); }
+  catch (e) { return new TextDecoder('shift_jis').decode(buf); }
+}
+let pending = null;
+async function readCsv(file) {
+  const text = decode(await file.arrayBuffer());
+  const rows = parseCsv(text);
+  const h = rows[0].map(s => s.trim());
+  const col = (...keys) => h.findIndex(x => keys.some(k => x.includes(k)));
+  const ix = { code: col('クラスコード','講座コード'), name: col('クラス名','講座名'), week: col('開催週'), day: col('曜日'), time: col('開始時刻'),
+    alias: h.findIndex(x => x.includes('講師') && x.includes('別名')), real: col('本名') };
+  if (ix.alias < 0) ix.alias = h.findIndex(x => x.includes('講師') && !x.includes('本名'));
+  const box = $('csvPreview');
+  if (ix.code < 0 || ix.name < 0) { box.innerHTML = '<div class="msg err">「クラスコード」「クラス名」の列が見つかりませんでした。1行目の見出しを確認してください。</div>'; return; }
+  const get = (r, i) => i < 0 ? '' : String(r[i] ?? '').replace(/[\r\n]+/g, '').trim();
+  let skipped = 0; const fixed = [], list = [];
+  for (const r of rows.slice(1)) {
+    const code = get(r, ix.code); if (!/^\d{4}-?\d{4}$/.test(code)) continue;
+    const c = code.includes('-') ? code : code.slice(0,4) + '-' + code.slice(4);
+    if (SKIP_PREFIX.includes(c.slice(0,2))) { skipped++; continue; }
+    let name = get(r, ix.name);
+    if (name.includes('?')) { const nn = name.replace(/\?/g, '®'); fixed.push([name, nn]); name = nn; }
+    list.push({ code: c, name, week: get(r, ix.week), day: get(r, ix.day), time: get(r, ix.time),
+      teacher_alias: normName(get(r, ix.alias)), teacher_real: normName(get(r, ix.real)).replace(/\/$/, ''), genre: c.slice(0,2), active: true });
+  }
+  const now = new Set(list.map(x => x.code));
+  const gone = S.courses.filter(c => c.active !== false && !now.has(c.code));
+  const noT = list.filter(x => !x.teacher_alias && !x.teacher_real).length;
+  const multi = list.filter(x => /[\/／]/.test(x.teacher_alias + x.teacher_real)).length;
+  const unknownG = list.filter(x => !GNAME[x.genre]);
+  pending = { list, gone };
+  box.innerHTML = `<div class="msg">
+    <b>${list.length}講座</b>を読み取りました（18・20番台 ${skipped}講座は除外）。<br>
+    講師名なし ${noT}講座／講師が複数の講座 ${multi}講座／今の一覧にあって今回のCSVにない講座 ${gone.length}講座（回答の記録は残し、講師画面には出さなくなります）
+    ${unknownG.length ? `<br>ジャンル表にない講座コード：${esc([...new Set(unknownG.map(x => x.genre))].join('、'))}（HP原稿には載りません）` : ''}
+  </div>
+  ${fixed.length ? `<div class="msg warn"><b>「?」を「®」に戻した講座（${fixed.length}件）</b>：Shift-JISで保存すると®が「?」になるため、自動で直しました。違っている場合は、CSVを「CSV UTF-8」形式で保存し直して取り込んでください。<br>${fixed.map(([a,b]) => esc(a) + ' → ' + esc(b)).join('<br>')}</div>` : ''}
+  <div class="row"><button type="button" class="acc" id="csvSave">この内容で講座データを更新する</button></div>`;
+}
+async function saveCsv() {
+  const btn = $('csvSave'); btn.disabled = true; btn.textContent = '保存中…';
+  try {
+    await db.upsert('courses', pending.list);
+    if (pending.gone.length) await db.upsert('courses', pending.gone.map(c => ({...c, active: false})));
+    try { await db.upsert('settings', [{ key: 'courses_imported', value: { at: new Date().toISOString(), count: pending.list.length } }]); } catch(e) {}
+  } catch (ex) { btn.disabled = false; btn.textContent = 'この内容で講座データを更新する'; return msg($('csvPreview'), '保存できませんでした：' + ex.message, 'err'); }
+  pending = null; $('csvFile').value = '';
+  await loadAdminData(); renderCourseInfo(); renderStatus();
+  msg($('csvPreview'), '講座データを更新しました。');
+  await loadBase(); renderCampaign();
+}
+async function renderCourseInfo() {
+  const act = S.courses.filter(c => c.active !== false).length;
+  let at = '';
+  try { const s = (await db.list('settings', {key: 'courses_imported'}))[0]; if (s) at = `（最終取り込み：${new Date(s.value.at).toLocaleString('ja-JP')}）`; } catch(e) {}
+  $('courseInfo').textContent = act ? `現在の講座データ：${act}講座${at}` : 'まだ講座データがありません。CSVを取り込んでください。';
+}
+
+/* ================= 画面切り替え・イベント ================= */
+function showView(v) {
+  $('viewAnswer').classList.toggle('hide', v !== 'answer');
+  $('viewAdmin').classList.toggle('hide', v !== 'admin');
+  $('navAnswer').setAttribute('aria-current', v === 'answer');
+  $('navAdmin').setAttribute('aria-current', v === 'admin');
+  if (location.hash !== (v === 'admin' ? '#admin' : '')) history.replaceState(null, '', v === 'admin' ? '#admin' : location.pathname + location.search);
+  if (v === 'admin') enterAdmin();
+}
+async function enterAdmin() {
+  const ok = await db.session();
+  $('loginBox').classList.toggle('hide', ok);
+  $('adminBody').classList.toggle('hide', !ok);
+  if (!ok) return;
+  await loadAdminData();
+  try { const s = (await db.list('settings', {key: 'charmap'}))[0]; charMap = s?.value?.text ?? DEFAULT_MAP; } catch(e) {}
+  $('charmap').value = charMap;
+  $('stGenre').innerHTML = '<option value="">すべて</option>' + GENRES.map(g => `<option value="${g[0]}">${esc(g[1])}</option>`).join('');
+  renderStatus(); renderCampList(); renderOutGenres(); renderCourseInfo();
+}
+
+$('navAnswer').onclick = () => showView('answer');
+$('navAdmin').onclick = () => showView('admin');
+$('tabGenre').onclick = () => { $('tabGenre').setAttribute('aria-selected', true); $('tabTeacher').setAttribute('aria-selected', false); $('byGenre').classList.remove('hide'); $('byTeacher').classList.add('hide'); };
+$('tabTeacher').onclick = () => { $('tabTeacher').setAttribute('aria-selected', true); $('tabGenre').setAttribute('aria-selected', false); $('byTeacher').classList.remove('hide'); $('byGenre').classList.add('hide'); $('teacherQ').focus(); };
+$('genreSel').onchange = fillCourses;
+$('courseSel').onchange = e => e.target.value && openForm([e.target.value]);
+$('teacherQ').oninput = searchTeacher;
+$('teacherHits').onchange = syncMulti;
+$('teacherHits').onclick = e => {
+  if (e.target.id === 'chkAll') { $('teacherHits').querySelectorAll('input[type=checkbox]').forEach(x => x.checked = true); syncMulti(); }
+  if (e.target.id === 'multiGo') openForm([...$('teacherHits').querySelectorAll('input:checked')].map(x => x.value));
+};
+$('formBox').onchange = e => {
+  const card = e.target.closest('.ccard'); if (!card) return;
+  const i = +card.dataset.i, t = e.target;
+  if (t.name?.startsWith('part-') || t.name?.startsWith('fee-')) syncCard(i);
+  if (t.classList.contains('dOther') && t.value) {
+    const c = S.sel.camp;
+    if (t.value < c.start_date || t.value > c.end_date) return msg($('formErr'), '期間外の日付です。期間内の日を選んでください。', 'err');
+    S.sel.cards[i].date = t.value; $('formErr').innerHTML = ''; renderDates(i);
+  }
+  if (t.classList.contains('fWeek') || t.classList.contains('fDay')) renderDates(i);
+};
+$('formBox').onclick = e => {
+  const card = e.target.closest('.ccard'); if (!card) return;
+  const i = +card.dataset.i, d = e.target.closest('[data-d]');
+  if (d) { S.sel.cards[i].date = d.dataset.d; renderDates(i); }
+  if (e.target.classList.contains('cCopy')) copyFirst(i);
+};
+$('formBox').onsubmit = submitForm;
+$('cancelBtn').onclick = () => { if (S.sel?.admin) return closeModal(); $('formBox').classList.add('hide'); $('courseSel').value = ''; $('pickBox').scrollIntoView({behavior:'smooth'}); };
+$('nextBtn').onclick = () => { $('doneBox').classList.add('hide'); $('courseSel').value = ''; $('pickBox').scrollIntoView({behavior:'smooth'}); };
+$('modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modal').classList.contains('hide')) closeModal(); });
+
+$('lgBtn').onclick = async () => {
+  const err = await db.signIn($('lgEmail').value.trim(), $('lgPw').value);
+  if (err) return msg($('lgErr'), 'ログインできませんでした：' + err, 'err');
+  $('lgErr').innerHTML = ''; $('lgPw').value = ''; enterAdmin();
+};
+$('lgPw').onkeydown = e => { if (e.key === 'Enter') $('lgBtn').click(); };
+$('logoutBtn').onclick = async () => { await db.signOut(); enterAdmin(); };
+$('curCamp').onchange = async e => { S.admin.cur = S.campaigns.find(c => c.id === e.target.value); await loadAdminData(); renderStatus(); renderCampList(); renderOutGenres(); $('outArea').innerHTML = ''; };
+document.querySelector('.subnav').onclick = e => {
+  const b = e.target.closest('[data-p]'); if (!b) return;
+  for (const x of document.querySelectorAll('.subnav button')) { x.setAttribute('aria-current', x === b); $(x.dataset.p).classList.toggle('hide', x !== b); }
+};
+$('stSum').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { S.admin.filter = b.dataset.k; renderStatus(); } };
+$('stGenre').onchange = renderStatus;
+$('stQ').oninput = renderStatus;
+$('stTable').onclick = e => { const b = e.target.closest('[data-edit]'); if (b) openForm([b.dataset.edit], { admin: true, camp: S.admin.cur }); };
+async function setSkip(codes, on) {
+  if (on) await db.upsert('skip_courses', codes.filter(c => !S.skip.has(c)).map(c => ({ course_code: c })));
+  else for (const c of codes.filter(c => S.skip.has(c))) await db.remove('skip_courses', { course_code: c });
+  await loadAdminData(); renderStatus();
+}
+$('stBulk').onclick = async e => {
+  const b = e.target.closest('[data-bulk]'); if (!b || !S.admin.vis?.length) return;
+  b.disabled = true; b.textContent = '更新中…';
+  await setSkip(S.admin.vis, b.dataset.bulk === 'on');
+};
+$('stTable').onchange = async e => {
+  const t = e.target;
+  if (t.dataset.ov !== undefined) {
+    const code = t.dataset.ov, cur = S.admin.cur;
+    if (t.value) await db.upsert('overrides', [{ campaign_id: cur.id, course_code: code, status: t.value }]);
+    else await db.remove('overrides', { campaign_id: cur.id, course_code: code });
+    await loadAdminData(); renderStatus();
+  }
+  if (t.dataset.skip !== undefined) await setSkip([t.dataset.skip], t.checked);
+  if (t.dataset.star !== undefined) {
+    const r = S.admin.responses.find(x => x.course_code === t.dataset.star);
+    if (r) { await db.upsert('responses', [{ ...r, star: t.checked }]); await loadAdminData(); renderStatus(); }
+  }
+};
+$('newCamp').onclick = () => openCampForm(null);
+$('campList').onclick = e => { const b = e.target.closest('[data-camp]'); if (b) openCampForm(S.campaigns.find(c => c.id === b.dataset.camp)); };
+$('campForm').onsubmit = saveCamp;
+$('cCancel').onclick = () => $('campForm').classList.add('hide');
+$('csvFile').onchange = e => e.target.files[0] && readCsv(e.target.files[0]);
+$('csvPreview').onclick = e => { if (e.target.id === 'csvSave') saveCsv(); };
+
+$('outHp').onclick = () => {
+  const items = outRows(), html = buildHp(items);
+  $('outArea').innerHTML = `<h3 style="margin-top:20px">HP用HTML（${items.length}講座）</h3>
+    <p class="hint">HPの「course-table-wrap」部分をこの内容に置き換えてください。</p>
+    <div class="row" style="margin-bottom:8px"><button type="button" class="small" id="cpHp">コピー</button></div>
+    <textarea class="code" id="hpText" readonly></textarea>`;
+  $('hpText').value = html;
+  $('cpHp').onclick = () => copyText(html, $('cpHp'));
+};
+$('outFlyer').onclick = () => {
+  const items = outRows(), { out, changed } = buildFlyer(items);
+  const head = ['おためし','クラス名','開催週(①③)','曜日','開始時刻'];
+  const tsv = out.map(x => x.head ? x.head : x.cells.join('\t')).join('\r\n');
+  const csv = out.map(x => x.head ? csvCell(x.head) : x.cells.map(csvCell).join(',')).join('\r\n');
+  $('outArea').innerHTML = `<h3 style="margin-top:20px">チラシ入稿用データ（${items.length}講座）</h3>
+    <p class="hint">ジャンルごとに見出し行が入ります。並び順は曜日→開始時刻です。「コピー」してExcelに貼り付けられます。</p>
+    ${changed.length ? `<div class="msg warn">環境依存文字を置き換えた講座：<br>${changed.map(([a,b]) => esc(a) + ' → ' + esc(b)).join('<br>')}</div>` : ''}
+    <div class="row" style="margin-bottom:8px"><button type="button" class="small" id="cpFl">コピー</button><button type="button" class="small ghost" id="dlFl">CSVでダウンロード</button></div>
+    <div class="scroll"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${out.map(x => x.head ? `<tr><th colspan="5">${esc(x.head)}</th></tr>` : `<tr>${x.cells.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  $('cpFl').onclick = () => copyText(tsv, $('cpFl'));
+  $('dlFl').onclick = () => download(`チラシ入稿用_${(S.admin.cur?.name||'').replace(/[\\\/:*?"<>|\s]/g,'_')}.csv`, head.join(',') + '\r\n' + csv);
+};
+$('outList').onclick = () => {
+  const cur = S.admin.cur; if (!cur) return;
+  const head = ['講座コード','ジャンル','講座名','講師名','状態','参加の回答','対象日','開催週','曜日','開始時刻','日程変更','内容・作品等','教材費','教材費（円）','受付締切（日前）','持ち物・服装・注意事項','その他・備考','新設★','回答者','回答日時'];
+  const lines = statusRows().map(({c, r, st}) => [c.code, GNAME[c.genre]||c.genre, c.name, teacherLabel(c), st[0], r ? PART[r.participation] : '', r?.trial_date ? r.trial_date.replace(/-/g,'/') : '',
+    r?.week_new || c.week, r?.day_new || c.day, r?.time_new || c.time, r && (r.week_new || r.day_new || r.time_new) ? 'あり' : '',
+    r?.content || '', r?.fee_type === 'yes' ? 'あり' : (r?.fee_type === 'none' ? 'なし' : ''), r?.fee_amount ?? '', r?.deadline_days ?? '', r?.belongings || '', r?.note || '', r?.star ? '★' : '', r?.respondent || '',
+    r ? new Date(r.updated_at||r.created_at).toLocaleString('ja-JP') : ''].map(csvCell).join(','));
+  download(`回答一覧_${cur.name.replace(/[\\\/:*?"<>|\s]/g,'_')}.csv`, head.join(',') + '\r\n' + lines.join('\r\n'));
+};
+$('saveMap').onclick = async () => {
+  charMap = $('charmap').value;
+  try { await db.upsert('settings', [{ key: 'charmap', value: { text: charMap } }]); $('mapMsg').textContent = '保存しました'; }
+  catch (ex) { $('mapMsg').textContent = '保存できませんでした：' + ex.message; }
+};
+
+/* ================= 起動 ================= */
+(async () => {
+  try { await loadBase(); }
+  catch (ex) { $('campBox').innerHTML = `<div class="msg err">データを読み込めませんでした：${esc(ex.message)}</div>`; return; }
+  renderCampaign();
+  if (location.hash === '#admin') showView('admin');
+})();
+}
+</script>
+</body>
+</html>
