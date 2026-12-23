@@ -453,7 +453,7 @@ function searchTeacher() {
   const hits = S.courses.filter(c => answerable(c, S.open) && (nameKey(c.teacher_alias).includes(q) || nameKey(c.teacher_real).includes(q)));
   if (!hits.length) { box.innerHTML = '<p class="hint">見つかりませんでした。ジャンルから探すこともできます。</p>'; return; }
   box.innerHTML = `<p class="hint" style="margin:0">回答する講座にチェックを入れて「まとめて入力する」を押してください。複数の講座を1ページで入力できます。</p>
-    <div class="row"><button type="button" class="small ghost" id="chkAll">表示中をすべて選ぶ</button><button type="button" class="small acc" id="multiGo" disabled>選んだ講座をまとめて入力する</button></div>`
+    <div class="row"><button type="button" class="small ghost" id="chkAll">表示中をすべて選ぶ</button><button type="button" class="small ghost" id="chkNone">選択をすべて外す</button><button type="button" class="small acc" id="multiGo" disabled>選んだ講座をまとめて入力する</button></div>`
     + hits.slice(0, 60).map(c => `<label class="hit" style="margin:0;cursor:pointer"><span class="row" style="gap:12px;flex-wrap:nowrap"><input type="checkbox" value="${esc(c.code)}" style="width:22px;height:22px;flex:none"><span>${esc(c.name)}<br><small>${esc(teacherLabel(c))}・${esc(GNAME[c.genre]||'')}</small></span></span><small style="white-space:nowrap">${esc(c.week||'')} ${esc(c.day||'')} ${esc(c.time||'')}</small></label>`).join('')
     + (hits.length > 60 ? '<p class="hint">60件まで表示しています。名前をもう少し入れてください。</p>' : '');
 }
@@ -663,7 +663,7 @@ function renderStatus() {
         <td>${r?.trial_date ? esc(mdJa(r.trial_date)) : ''}${r ? `<br><label class="hint" style="margin:4px 0 0;font-weight:400"><input type="checkbox" data-star="${esc(c.code)}" ${r.star ? 'checked' : ''} style="width:auto"> 新設★</label>` : ''}</td>
         <td>${esc(r?.content || '')}${r?.fee_type === 'yes' ? `<br>教材費 ${esc(r.fee_amount ?? '')}円` : ''}${r?.deadline_days != null ? `<br>受付締切 ${esc(r.deadline_days)}日前` : ''}${r?.belongings ? `<br><span class="hint">持ち物等：${esc(r.belongings)}</span>` : ''}${r?.note ? `<br><span class="badge b-wait">備考</span> ${esc(r.note)}` : ''}</td>
         <td>${r ? `${esc(r.respondent||'')}<br><span class="hint">${esc(new Date(r.updated_at||r.created_at).toLocaleString('ja-JP'))}</span>` : ''}</td>
-        <td><button type="button" class="small ghost" data-edit="${esc(c.code)}">${r ? '編集' : '代理入力'}</button>${ovSel && !S.skip.has(c.code) ? '<br>' + ovSel : ''}<br><label class="hint" style="margin:6px 0 0;font-weight:400;white-space:nowrap"><input type="checkbox" data-skip="${esc(c.code)}" ${S.skip.has(c.code) ? 'checked' : ''} style="width:auto"> 確認しない</label></td>
+        <td><button type="button" class="small ghost" data-edit="${esc(c.code)}">${r ? '編集' : '代理入力'}</button>${r ? `<div class="delBox" style="margin-top:6px"><button type="button" class="small ghost" data-del="${esc(c.code)}">回答を削除</button></div>` : ''}${ovSel && !S.skip.has(c.code) ? '<br>' + ovSel : ''}<br><label class="hint" style="margin:6px 0 0;font-weight:400;white-space:nowrap"><input type="checkbox" data-skip="${esc(c.code)}" ${S.skip.has(c.code) ? 'checked' : ''} style="width:auto"> 確認しない</label></td>
       </tr>`;
     }).join('') + '</tbody>';
   if (!vis.length) tb.innerHTML += '<tr><td colspan="7" class="hint">該当する講座はありません。</td></tr>';
@@ -879,6 +879,7 @@ $('teacherQ').oninput = searchTeacher;
 $('teacherHits').onchange = syncMulti;
 $('teacherHits').onclick = e => {
   if (e.target.id === 'chkAll') { $('teacherHits').querySelectorAll('input[type=checkbox]').forEach(x => x.checked = true); syncMulti(); }
+  if (e.target.id === 'chkNone') clearPick();
   if (e.target.id === 'multiGo') openForm([...$('teacherHits').querySelectorAll('input:checked')].map(x => x.value));
 };
 $('formBox').onchange = e => {
@@ -899,8 +900,17 @@ $('formBox').onclick = e => {
   if (e.target.classList.contains('cCopy')) copyFirst(i);
 };
 $('formBox').onsubmit = submitForm;
-$('cancelBtn').onclick = () => { if (S.sel?.admin) return closeModal(); $('formBox').classList.add('hide'); $('courseSel').value = ''; $('pickBox').scrollIntoView({behavior:'smooth'}); };
-$('nextBtn').onclick = () => { $('doneBox').classList.add('hide'); $('courseSel').value = ''; $('pickBox').scrollIntoView({behavior:'smooth'}); };
+function clearPick() {
+  $('teacherHits').querySelectorAll('input[type=checkbox]').forEach(x => x.checked = false); syncMulti();
+  $('courseSel').value = '';
+}
+function backToPick() {
+  $('formBox').classList.add('hide'); $('doneBox').classList.add('hide');
+  $('cards').innerHTML = ''; $('formErr').innerHTML = ''; S.sel = null;
+  clearPick(); $('pickBox').scrollIntoView({behavior:'smooth'});
+}
+$('cancelBtn').onclick = () => { if (S.sel?.admin) return closeModal(); backToPick(); };
+$('nextBtn').onclick = backToPick;
 $('modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modal').classList.contains('hide')) closeModal(); });
 
@@ -919,7 +929,19 @@ document.querySelector('.subnav').onclick = e => {
 $('stSum').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { S.admin.filter = b.dataset.k; renderStatus(); } };
 $('stGenre').onchange = renderStatus;
 $('stQ').oninput = renderStatus;
-$('stTable').onclick = e => { const b = e.target.closest('[data-edit]'); if (b) openForm([b.dataset.edit], { admin: true, camp: S.admin.cur }); };
+$('stTable').onclick = async e => {
+  const b = e.target.closest('[data-edit]'); if (b) return openForm([b.dataset.edit], { admin: true, camp: S.admin.cur });
+  const d = e.target.closest('[data-del]');
+  if (d) { d.closest('.delBox').innerHTML = `<span class="hint">この回答を削除しますか？</span><br><button type="button" class="small acc" data-delok="${esc(d.dataset.del)}">削除する</button> <button type="button" class="small ghost" data-delno>やめる</button>`; return; }
+  if (e.target.closest('[data-delno]')) return renderStatus();
+  const ok = e.target.closest('[data-delok]');
+  if (ok) {
+    ok.disabled = true;
+    try { await db.remove('responses', { campaign_id: S.admin.cur.id, course_code: ok.dataset.delok }); }
+    catch (ex) { ok.closest('.delBox').innerHTML = `<span class="hint">削除できませんでした：${esc(ex.message)}</span>`; return; }
+    await loadAdminData(); renderStatus();
+  }
+};
 async function setSkip(codes, on) {
   if (on) await db.upsert('skip_courses', codes.filter(c => !S.skip.has(c)).map(c => ({ course_code: c })));
   else for (const c of codes.filter(c => S.skip.has(c))) await db.remove('skip_courses', { course_code: c });
