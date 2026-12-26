@@ -94,8 +94,10 @@ header nav button[aria-current=true]{background:var(--acc);border-color:var(--ac
 <main id="viewAnswer" class="wrap">
   <section class="card camp" id="campBox"><p>読み込み中…</p></section>
 
-  <section class="card" id="pickBox">
-    <h3>1. 講座を選ぶ</h3>
+  <section class="card hide" id="myBox"></section>
+
+  <section class="card hide" id="pickBox">
+    <h3>講座を選ぶ</h3>
     <div class="tabs" role="tablist">
       <button id="tabGenre" role="tab" aria-selected="true">ジャンルから探す</button>
       <button id="tabTeacher" role="tab" aria-selected="false">講師名で探す</button>
@@ -115,7 +117,7 @@ header nav button[aria-current=true]{background:var(--acc);border-color:var(--ac
     <h3>2. 回答を入力する</h3>
     <div id="cards"></div>
 
-    <label for="respondent">回答者のお名前<span class="req">必須</span> <span class="hint">講師ご本人、または受付で入力した職員名</span></label>
+    <label for="respondent">回答者のお名前<span class="req">必須</span> <span class="hint">講師のお名前（受付入力の場合は入力した職員名）</span></label>
     <input id="respondent" autocomplete="name">
 
     <div id="formErr"></div>
@@ -129,7 +131,7 @@ header nav button[aria-current=true]{background:var(--acc);border-color:var(--ac
     <h3>送信しました</h3>
     <div id="doneSum"></div>
     <div class="row" style="margin-top:14px">
-      <button id="nextBtn">続けて別の講座を入力する</button>
+      <button id="nextBtn">講座の一覧に戻る</button>
     </div>
   </section>
 </main>
@@ -172,6 +174,8 @@ textarea.code{font-family:ui-monospace,Consolas,monospace;font-size:12px;min-hei
     </div>
     <nav class="subnav">
       <button data-p="pStatus" aria-current="true">回答状況</button>
+      <button data-p="pDesk">受付入力</button>
+      <button data-p="pMail">講師への案内</button>
       <button data-p="pOut">原稿出力</button>
       <button data-p="pCamp">企画の設定</button>
       <button data-p="pCourse">講座データ</button>
@@ -188,6 +192,32 @@ textarea.code{font-family:ui-monospace,Consolas,monospace;font-size:12px;min-hei
       <p class="hint" style="margin:10px 0 0">「確認しない」にチェックを入れた講座は、講師・受付の回答画面に出なくなり、回答もできなくなります（次の企画以降も続きます。チェックを外せば元に戻ります）。代理入力は事務局からできます。</p>
       <div class="row hide" id="stBulk" style="margin-top:8px"></div>
       <div class="scroll" style="margin-top:12px"><table id="stTable"></table></div>
+    </section>
+
+    <!-- 受付入力 -->
+    <section class="card hide" id="pDesk">
+      <h3>受付入力</h3>
+      <p class="hint">受付で講師に聞き取りながら、職員がこの画面で入力します。講師名またはジャンルから講座を選んでください。</p>
+      <div id="deskMsg"></div>
+      <div id="deskSlot"></div>
+    </section>
+
+    <!-- 講師への案内 -->
+    <section class="card hide" id="pMail">
+      <h3>講師への案内（専用リンク）</h3>
+      <p class="hint">講師ごとの専用リンクを開くと、その講師の講座だけが表示され、お名前も入力済みになります。「案内文をコピー」でメール本文をコピーし、メールソフトに貼り付けて送ってください。</p>
+      <div id="mailWarn"></div>
+      <div class="grid2">
+        <div><label for="mailQ">講師名で絞り込み</label><input id="mailQ" autocomplete="off"></div>
+        <div><label style="display:flex;gap:8px;align-items:center;margin-top:44px;font-weight:400"><input type="checkbox" id="mailPending" checked style="width:auto"> 未回答の講座がある講師だけ表示</label></div>
+      </div>
+      <div class="scroll" style="margin-top:12px"><table id="mailTable"></table></div>
+      <details style="margin-top:20px">
+        <summary>案内文のひな形を編集する</summary>
+        <p class="hint">｛講師名｝｛企画名｝｛期間｝｛参加費｝｛謝礼｝｛回答締切｝｛講座一覧｝｛URL｝の部分は、講師ごとに自動で置き換わります。</p>
+        <textarea id="mailTpl" style="min-height:300px"></textarea>
+        <div class="row"><button type="button" class="small" id="saveTpl">ひな形を保存</button><button type="button" class="small ghost" id="resetTpl">初期の文面に戻す</button><span id="tplMsg" class="hint"></span></div>
+      </details>
     </section>
 
     <!-- 原稿出力 -->
@@ -273,10 +303,12 @@ const GNAME = Object.fromEntries(GENRES.map(g=>[g[0],g[1]]));
 const SKIP_PREFIX = ['18','20'];
 const DEFAULT_MAP = '®=（R）\n©=（C）\n™=（TM）';
 const PART = {
-  yes_always:'参加する（今後も参加・案内不要）', yes_ask:'参加する（今後は都度確認）',
-  no_never:'参加しない（今後も参加しない）', no_ask:'参加しない（今後は都度確認）'
+  yes_always:'参加する（今後確認不要）', yes_ask:'参加する（今後も都度確認）',
+  no_never:'参加しない（今後確認不要）', no_ask:'参加しない（今後も都度確認）'
 };
 const DOW = ['日','月','火','水','木','金','土'];
+const COLL = { reception: '受付で徴収', classroom: '教室で講師が徴収' };
+const TPARAM = new URLSearchParams(location.search).get('t') || '';
 
 /* ================= ユーティリティ ================= */
 const $ = id => document.getElementById(id);
@@ -285,6 +317,14 @@ const normName = s => String(s ?? '').replace(/[\s\u3000]+/g,' ').trim();
 const nameKey = s => String(s ?? '').replace(/[\s\u3000]/g,'');
 const splitNames = s => String(s ?? '').split(/[\/／]/).map(nameKey).filter(Boolean);
 const teacherLabel = c => normName(c.teacher_alias) || normName(c.teacher_real) || '';
+const teachersOf = c => {
+  const out = [];
+  for (const src of [c.teacher_alias, c.teacher_real]) for (const seg of normName(src).split(/[\/／]/)) {
+    const label = seg.trim(), key = nameKey(label);
+    if (key && !out.some(t => t.key === key)) out.push({ key, label });
+  }
+  return out;
+};
 const teacherNamesOf = c => [...new Set([...splitNames(c.teacher_real), ...splitNames(c.teacher_alias)])].join('/');
 const sameTeacher = (a,b) => {
   const A = splitNames(a), B = splitNames(b);
@@ -353,6 +393,7 @@ const db = DEMO ? (() => {
   };
 })();
 if (DEMO) $('demo').classList.remove('hide');
+if (TPARAM) document.querySelector('header nav').classList.add('hide');
 
 /* ================= 状態 ================= */
 const S = { skip: new Set(), courses: [], campaigns: [], open: null, sel: null, date: '', prevHits: '', admin: { cur: null, responses: [], allResponses: [], overrides: [], filter: '' } };
@@ -384,7 +425,7 @@ function statusOf(course, camp, resp, ov, carry) {
   }
   if (ov === 'exclude') return ['対象外（事務局で除外）', 'b-no', 'excluded'];
   if (ov !== 'ask') {
-    if (carry.kind === 'never') return ['対象外（今後も参加しない）', 'b-no', 'excluded'];
+    if (carry.kind === 'never') return ['対象外（参加しない・今後確認不要）', 'b-no', 'excluded'];
     if (carry.kind === 'always') return ['参加確定・日程確認待ち', 'b-wait', 'confirmed'];
   }
   return ['未回答', 'b-ask', 'none'];
@@ -421,9 +462,8 @@ function renderCampaign() {
   const c = S.open, box = $('campBox');
   if (!c) {
     box.innerHTML = '<h2>現在受付中の企画はありません</h2><p class="hint">事務局で企画を「受付中」にすると、ここに表示されます。</p>';
-    $('pickBox').classList.add('hide'); return;
+    $('myBox').classList.add('hide'); return;
   }
-  $('pickBox').classList.remove('hide');
   const gl = c.genres?.length ? c.genres.map(g => GNAME[g] || g).join('・') : '全ジャンル';
   box.innerHTML = `<h2>${esc(c.name)}</h2>
     <p>期間中の通常講座内で1回、おためし体験を受け入れていただける講座を募集しています。</p>
@@ -435,14 +475,30 @@ function renderCampaign() {
       ${c.answer_deadline ? `<div><b>回答締切</b>${esc(mdJa(c.answer_deadline))}</div>` : ''}
     </div>
     ${c.note ? `<p class="msg">${esc(c.note).replace(/\n/g,'<br>')}</p>` : ''}`;
-  const gs = [...new Set(S.courses.filter(x => answerable(x, c)).map(x => x.genre))];
-  $('genreSel').innerHTML = '<option value="">選んでください</option>' + GENRES.filter(g => gs.includes(g[0])).map(g => `<option value="${g[0]}">${esc(g[1])}</option>`).join('');
+  if (TPARAM) renderMine();
+  else box.innerHTML += '<div class="msg warn">このページは、事務局からメールでお送りした<b>講師ごとの専用リンク</b>から開いてください。</div>';
+}
+
+/* 講師専用リンク（?t=講師名）で開いたときの講座一覧 */
+async function renderMine() {
+  const box = $('myBox'), camp = S.open;
+  const mine = S.courses.filter(c => answerable(c, camp) && teachersOf(c).some(t => t.key === TPARAM));
+  const label = mine.length ? teachersOf(mine[0]).find(t => t.key === TPARAM).label : TPARAM;
+  S.myLabel = label;
+  box.classList.remove('hide');
+  if (!mine.length) { box.innerHTML = `<h3>${esc(label)} 先生</h3><div class="msg">今回の企画で回答が必要な講座は見つかりませんでした。ご不明な点は事務局までお問い合わせください。</div>`; return; }
+  const done = new Set((await db.list('responses', { campaign_id: camp.id })).map(r => r.course_code));
+  box.innerHTML = `<h3>${esc(label)} 先生の講座</h3>
+    <p class="hint" style="margin:0 0 8px">回答する講座にチェックを入れて「入力する」を押してください。チェックした講座を1ページでまとめて入力できます。</p>
+    <div class="hits" id="myHits">${mine.map(c => `<label class="hit" style="margin:0;cursor:pointer"><span class="row" style="gap:12px;flex-wrap:nowrap"><input type="checkbox" value="${esc(c.code)}" ${done.has(c.code) ? '' : 'checked'} style="width:22px;height:22px;flex:none"><span>${esc(c.name)}<br><small>${esc(c.week||'')} ${esc(c.day||'')} ${esc(c.time||'')}</small></span></span>${done.has(c.code) ? '<span class="badge b-ok">回答済み</span>' : '<span class="badge b-ask">未回答</span>'}</label>`).join('')}</div>
+    <div class="row" style="margin-top:12px"><button type="button" class="acc" id="myGo">チェックした講座を入力する</button></div>
+    <div id="myErr"></div>`;
 }
 
 function fillCourses() {
   const g = $('genreSel').value, sel = $('courseSel');
   if (!g) { sel.disabled = true; sel.innerHTML = '<option value="">先にジャンルを選んでください</option>'; return; }
-  const list = S.courses.filter(c => c.genre === g && answerable(c, S.open));
+  const list = S.courses.filter(c => c.genre === g && answerable(c, S.admin.cur));
   sel.disabled = false;
   sel.innerHTML = '<option value="">選んでください</option>' + list.map(c => `<option value="${esc(c.code)}">${esc(c.name)}（${esc(c.week||'')} ${esc(c.day||'')} ${esc(c.time||'')}）</option>`).join('');
 }
@@ -450,7 +506,7 @@ function fillCourses() {
 function searchTeacher() {
   const q = nameKey($('teacherQ').value), box = $('teacherHits');
   if (!q) { box.innerHTML = ''; return; }
-  const hits = S.courses.filter(c => answerable(c, S.open) && (nameKey(c.teacher_alias).includes(q) || nameKey(c.teacher_real).includes(q)));
+  const hits = S.courses.filter(c => answerable(c, S.admin.cur) && (nameKey(c.teacher_alias).includes(q) || nameKey(c.teacher_real).includes(q)));
   if (!hits.length) { box.innerHTML = '<p class="hint">見つかりませんでした。ジャンルから探すこともできます。</p>'; return; }
   box.innerHTML = `<p class="hint" style="margin:0">回答する講座にチェックを入れて「まとめて入力する」を押してください。複数の講座を1ページで入力できます。</p>
     <div class="row"><button type="button" class="small ghost" id="chkAll">表示中をすべて選ぶ</button><button type="button" class="small ghost" id="chkNone">選択をすべて外す</button><button type="button" class="small acc" id="multiGo" disabled>選んだ講座をまとめて入力する</button></div>`
@@ -465,8 +521,8 @@ function syncMulti() {
 const CARD = i => `
   <label>おためし体験への参加<span class="req">必須</span></label>
   <div class="opts">
-    ${Object.entries({yes_always:['参加する','今後も参加するので、次回から案内は不要'], yes_ask:['参加する','今後の参加は都度確認してほしい'], no_never:['参加しない','今後も参加しない'], no_ask:['参加しない','今後の参加は都度確認してほしい']})
-      .map(([v,[t,h]]) => `<label class="opt"><input type="radio" name="part-${i}" value="${v}"><span><b>${t}</b><span class="hint">${h}</span></span></label>`).join('')}
+    ${Object.entries({yes_always:'次回以降も参加します。確認の連絡は不要です', yes_ask:'次回は改めて確認してください', no_never:'次回以降も参加しません。確認の連絡は不要です', no_ask:'次回は改めて確認してください'})
+      .map(([v,h]) => `<label class="opt"><input type="radio" name="part-${i}" value="${v}"><span><b>${PART[v]}</b><span class="hint">${h}</span></span></label>`).join('')}
   </div>
   <div class="yesF hide">
     <label>対象日<span class="req">必須</span> <span class="hint">講座データは前の期の日程から推測しています。日程が変わる場合や、イレギュラーな日程の場合は「ほかの日を選ぶ」から選んでください。</span></label>
@@ -482,11 +538,17 @@ const CARD = i => `
     </details>
     <label>内容・作品等</label>
     <textarea class="fContent" placeholder="例：はじめての方向けに、基本の筆づかいを体験します"></textarea>
-    <label>教材費 <span class="hint">任意</span></label>
+    <label>教材費（税込） <span class="hint">任意</span></label>
     <div class="row">
       <label class="opt" style="flex:0 0 auto"><input type="radio" name="fee-${i}" value="none"> なし</label>
       <label class="opt" style="flex:0 0 auto"><input type="radio" name="fee-${i}" value="yes"> あり</label>
-      <span class="row feeBox hide" style="gap:6px">お一人様1回 <input class="fFee" type="number" min="0" step="10" style="width:120px" inputmode="numeric"> 円</span>
+    </div>
+    <div class="feeBox hide" style="margin-top:10px">
+      <div class="row" style="gap:6px">お一人様1回 <input class="fFee" type="number" min="0" step="10" style="width:120px" inputmode="numeric"> 円（税込）</div>
+      <div class="row" style="margin-top:8px"><span class="hint">徴収方法：</span>
+        <label class="opt" style="flex:0 0 auto"><input type="radio" name="coll-${i}" value="reception"> 受付で徴収</label>
+        <label class="opt" style="flex:0 0 auto"><input type="radio" name="coll-${i}" value="classroom"> 教室で講師が徴収</label>
+      </div>
     </div>
     <label>受付締切日 <span class="hint">任意。教材手配などの都合で、事前の締切が必要な場合</span></label>
     <div class="row" style="gap:6px"><input class="fDead" type="number" min="0" style="width:100px" inputmode="numeric"> 日前まで</div>
@@ -501,7 +563,7 @@ async function openForm(codes, opts = {}) {
   const cm = courseMap(), camp = opts.camp || S.open;
   const courses = codes.map(c => cm[c]).filter(Boolean); if (!courses.length) return;
   const [campResp, all] = await Promise.all([db.list('responses', {campaign_id: camp.id}), db.list('responses')]);
-  S.sel = { camp, admin: !!opts.admin, cards: [] };
+  S.sel = { camp, admin: !!opts.admin, desk: !!opts.desk, cards: [] };
   const box = $('cards');
   box.innerHTML = courses.map((c, i) => `<section class="ccard" data-i="${i}" style="${i ? 'border-top:2px dashed var(--line);margin-top:22px;padding-top:18px' : ''}">
       <div class="sel"><b>${courses.length > 1 ? `${i+1}/${courses.length}　` : ''}${esc(c.name)}</b><br><small>${esc(teacherLabel(c))}｜${esc(c.week||'')} ${esc(c.day||'')} ${esc(c.time||'')}｜講座コード ${esc(c.code)}</small></div>
@@ -515,8 +577,8 @@ async function openForm(codes, opts = {}) {
     const carry = carryFor(c.code, camp, all, S.campaigns, c);
     let m = '';
     if (r) m = `<div class="msg">この講座は${esc(new Date(r.updated_at||r.created_at).toLocaleDateString('ja-JP'))}に回答済みです。内容を直して送信すると上書きされます。</div>`;
-    else if (carry.kind === 'always') m = '<div class="msg warn">前回「今後も参加する（案内不要）」と回答いただいています。今回は対象日（日程）だけご確認ください。</div>';
-    else if (carry.kind === 'never') m = '<div class="msg">前回「今後も参加しない」と回答いただいています。今回参加される場合だけ入力してください。</div>';
+    else if (carry.kind === 'always') m = '<div class="msg warn">前回「参加する（今後確認不要）」と回答いただいています。今回は対象日（日程）だけご確認ください。</div>';
+    else if (carry.kind === 'never') m = '<div class="msg">前回「参加しない（今後確認不要）」と回答いただいています。今回参加される場合だけ入力してください。</div>';
     el.querySelector('.cMsg').innerHTML = m;
     const src = r || (carry.kind === 'always' ? carry.prev : null);
     const q = sel => el.querySelector(sel);
@@ -524,6 +586,7 @@ async function openForm(codes, opts = {}) {
       q(`input[value=${r ? r.participation : 'yes_always'}]`).checked = true;
       q('.fContent').value = src.content || '';
       if (src.fee_type) q(`input[name=fee-${i}][value=${src.fee_type}]`).checked = true;
+      if (src.fee_collect) q(`input[name=coll-${i}][value=${src.fee_collect}]`).checked = true;
       q('.fFee').value = src.fee_amount ?? ''; q('.fDead').value = src.deadline_days ?? ''; q('.fBelong').value = src.belongings || '';
     }
     q('.fNote').value = r?.note || '';
@@ -533,7 +596,7 @@ async function openForm(codes, opts = {}) {
     renderDates(i); syncCard(i);
   });
   const prevName = campResp.find(x => codes.includes(x.course_code))?.respondent;
-  $('respondent').value = prevName || (opts.admin ? '' : (localStorage.getItem('otameshi-name') || ''));
+  $('respondent').value = prevName || (opts.admin ? '' : (S.myLabel || localStorage.getItem('otameshi-name') || ''));
   $('submitBtn').textContent = courses.length > 1 ? `${courses.length}講座分をまとめて送信する` : 'この内容で送信する';
   $('formErr').innerHTML = '';
   const form = $('formBox');
@@ -563,6 +626,8 @@ function copyFirst(i) {
   if (p) b.querySelector(`input[name=part-${i}][value=${p}]`).checked = true;
   const f = a.querySelector('input[name=fee-0]:checked')?.value;
   b.querySelectorAll(`input[name=fee-${i}]`).forEach(x => x.checked = x.value === f);
+  const cl = a.querySelector('input[name=coll-0]:checked')?.value;
+  b.querySelectorAll(`input[name=coll-${i}]`).forEach(x => x.checked = x.value === cl);
   for (const c of ['.fContent','.fFee','.fDead','.fBelong','.fNote']) b.querySelector(c).value = a.querySelector(c).value;
   syncCard(i);
 }
@@ -570,7 +635,7 @@ function copyFirst(i) {
 async function submitForm(e) {
   e.preventDefault();
   const err = $('formErr'), name = $('respondent').value.trim();
-  const { camp, admin, cards } = S.sel;
+  const { camp, admin, cards, desk } = S.sel;
   const num = v => v === '' || v == null ? null : Number(v);
   const rows = [];
   for (let i = 0; i < cards.length; i++) {
@@ -590,6 +655,7 @@ async function submitForm(e) {
       time_new: yes && t && t !== course.time ? t : null,
       content: yes ? q('.fContent').value.trim() : null,
       fee_type: yes ? fee : null, fee_amount: yes && fee === 'yes' ? num(q('.fFee').value) : null,
+      fee_collect: yes && fee === 'yes' ? (q(`input[name=coll-${i}]:checked`)?.value || null) : null,
       deadline_days: yes ? num(q('.fDead').value) : null,
       belongings: yes ? q('.fBelong').value.trim() : null,
       note: q('.fNote').value.trim() || null,
@@ -601,7 +667,11 @@ async function submitForm(e) {
   try { await db.upsert('responses', rows); }
   catch (ex) { $('submitBtn').disabled = false; return msg(err, '送信できませんでした：' + ex.message + '（受付期間が終わっている可能性があります）', 'err'); }
   $('submitBtn').disabled = false;
-  if (admin) { closeModal(); await loadAdminData(); renderStatus(); return; }
+  if (admin) {
+    closeModal(); await loadAdminData(); renderStatus(); renderMail();
+    if (desk) { msg($('deskMsg'), `${rows.length}講座分の回答を保存しました。`); clearPick(); }
+    return;
+  }
   try { localStorage.setItem('otameshi-name', name); } catch(e) {}
   $('formBox').classList.add('hide');
   $('doneSum').innerHTML = rows.map((r, i) => `<p><b>${esc(cards[i].course.name)}</b><br>${esc(PART[r.participation])}${r.trial_date ? `<br>対象日：${esc(mdJa(r.trial_date))}` : ''}</p>`).join('')
@@ -661,7 +731,7 @@ function renderStatus() {
         <td>${esc(teacherLabel(c))}</td>
         <td><span class="badge ${st[1]}">${esc(st[0])}</span>${ch}${r && S.skip.has(c.code) ? ' <span class="badge b-no">確認しない設定</span>' : ''}${r ? `<br><span class="hint">${esc(PART[r.participation])}</span>` : ''}</td>
         <td>${r?.trial_date ? esc(mdJa(r.trial_date)) : ''}${r ? `<br><label class="hint" style="margin:4px 0 0;font-weight:400"><input type="checkbox" data-star="${esc(c.code)}" ${r.star ? 'checked' : ''} style="width:auto"> 新設★</label>` : ''}</td>
-        <td>${esc(r?.content || '')}${r?.fee_type === 'yes' ? `<br>教材費 ${esc(r.fee_amount ?? '')}円` : ''}${r?.deadline_days != null ? `<br>受付締切 ${esc(r.deadline_days)}日前` : ''}${r?.belongings ? `<br><span class="hint">持ち物等：${esc(r.belongings)}</span>` : ''}${r?.note ? `<br><span class="badge b-wait">備考</span> ${esc(r.note)}` : ''}</td>
+        <td>${esc(r?.content || '')}${r?.fee_type === 'yes' ? `<br>教材費 ${esc(r.fee_amount ?? '')}円（税込）${r.fee_collect ? '・' + esc(COLL[r.fee_collect] || '') : ''}` : ''}${r?.deadline_days != null ? `<br>受付締切 ${esc(r.deadline_days)}日前` : ''}${r?.belongings ? `<br><span class="hint">持ち物等：${esc(r.belongings)}</span>` : ''}${r?.note ? `<br><span class="badge b-wait">備考</span> ${esc(r.note)}` : ''}</td>
         <td>${r ? `${esc(r.respondent||'')}<br><span class="hint">${esc(new Date(r.updated_at||r.created_at).toLocaleString('ja-JP'))}</span>` : ''}</td>
         <td><button type="button" class="small ghost" data-edit="${esc(c.code)}">${r ? '編集' : '代理入力'}</button>${r ? `<div class="delBox" style="margin-top:6px"><button type="button" class="small ghost" data-del="${esc(c.code)}">回答を削除</button></div>` : ''}${ovSel && !S.skip.has(c.code) ? '<br>' + ovSel : ''}<br><label class="hint" style="margin:6px 0 0;font-weight:400;white-space:nowrap"><input type="checkbox" data-skip="${esc(c.code)}" ${S.skip.has(c.code) ? 'checked' : ''} style="width:auto"> 確認しない</label></td>
       </tr>`;
@@ -865,8 +935,85 @@ async function enterAdmin() {
   await loadAdminData();
   try { const s = (await db.list('settings', {key: 'charmap'}))[0]; charMap = s?.value?.text ?? DEFAULT_MAP; } catch(e) {}
   $('charmap').value = charMap;
+  try { const s = (await db.list('settings', {key: 'mailtpl'}))[0]; mailTpl = s?.value?.text || DEFAULT_TPL; } catch(e) {}
+  $('mailTpl').value = mailTpl;
   $('stGenre').innerHTML = '<option value="">すべて</option>' + GENRES.map(g => `<option value="${g[0]}">${esc(g[1])}</option>`).join('');
-  renderStatus(); renderCampList(); renderOutGenres(); renderCourseInfo();
+  renderStatus(); renderCampList(); renderOutGenres(); renderCourseInfo(); renderDesk(); renderMail();
+}
+function renderDesk() {
+  const pb = $('pickBox');
+  if (pb.parentNode !== $('deskSlot')) { $('deskSlot').appendChild(pb); pb.classList.remove('hide','card'); }
+  const cur = S.admin.cur;
+  if (!cur) { $('deskMsg').innerHTML = '<div class="msg">先に「企画の設定」で企画を作ってください。</div>'; return; }
+  const gs = [...new Set(S.courses.filter(x => answerable(x, cur)).map(x => x.genre))];
+  $('genreSel').innerHTML = '<option value="">選んでください</option>' + GENRES.filter(g => gs.includes(g[0])).map(g => `<option value="${g[0]}">${esc(g[1])}</option>`).join('');
+  fillCourses(); searchTeacher();
+}
+
+/* ----- 講師への案内 ----- */
+const DEFAULT_TPL = `件名：【よみうりカルチャー自由が丘】｛企画名｝ご参加のお願い
+
+｛講師名｝ 先生
+
+いつも大変お世話になっております。よみうりカルチャー自由が丘です。
+「｛企画名｝」を下記のとおり実施いたします。
+ご参加いただけるかどうか、下記のリンクからご回答をお願いいたします。
+
+■期間：｛期間｝
+■参加費：1回 ｛参加費｝円（税込）※教材費は別途徴収可
+■講師謝礼：受講者1名あたり ｛謝礼｝円（税込）
+■回答締切：｛回答締切｝
+
+■対象講座
+｛講座一覧｝
+
+▼回答フォーム（｛講師名｝先生専用）
+｛URL｝
+
+ご不明な点がございましたら、お気軽にお問い合わせください。
+どうぞよろしくお願いいたします。`;
+let mailTpl = DEFAULT_TPL;
+const baseUrl = () => location.href.split('#')[0].split('?')[0];
+function teacherGroups() {
+  const map = new Map();
+  for (const x of statusRows()) {
+    if (['excluded','skip'].includes(x.st[2])) continue;
+    for (const t of teachersOf(x.c)) {
+      if (!map.has(t.key)) map.set(t.key, { key: t.key, label: t.label, rows: [] });
+      map.get(t.key).rows.push(x);
+    }
+  }
+  return [...map.values()].sort((a,b) => a.label.localeCompare(b.label, 'ja'));
+}
+function mailText(g) {
+  const c = S.admin.cur;
+  const list = g.rows.map(x => `・${x.c.name}（${[x.c.week, x.c.day, x.c.time].filter(Boolean).join(' ')}）`).join('\n');
+  const v = { '講師名': g.label, '企画名': c.name, '期間': `${mdJa(c.start_date)}〜${mdJa(c.end_date)}`, '参加費': Number(c.fee||0).toLocaleString(),
+    '謝礼': Number(c.honorarium||0).toLocaleString(), '回答締切': c.answer_deadline ? mdJa(c.answer_deadline) : '（未定）', '講座一覧': list, 'URL': linkOf(g) };
+  return mailTpl.replace(/[｛{]([^｝}]+)[｝}]/g, (m, k) => k in v ? v[k] : m);
+}
+const linkOf = g => `${baseUrl()}?t=${encodeURIComponent(g.key)}`;
+function renderMail() {
+  const cur = S.admin.cur, tb = $('mailTable');
+  $('mailWarn').innerHTML = !cur ? '<div class="msg">先に「企画の設定」で企画を作ってください。</div>'
+    : cur.status !== 'open' ? '<div class="msg warn">この企画は「受付中」ではないため、講師がリンクを開いても回答できません。送る前に「企画の設定」で受付中にしてください。</div>' : '';
+  if (!cur) { tb.innerHTML = ''; return; }
+  const q = nameKey($('mailQ').value), onlyPending = $('mailPending').checked;
+  const pend = x => ['none','confirmed','yesnodate'].includes(x.st[2]);
+  const gs = teacherGroups().filter(g => (!q || g.key.includes(q)) && (!onlyPending || g.rows.some(pend)));
+  S.admin.mailGroups = gs;
+  tb.innerHTML = '<thead><tr><th>講師名</th><th>講座</th><th>専用リンク・案内文</th></tr></thead><tbody>' + gs.map((g, i) => `<tr>
+      <td><b>${esc(g.label)}</b></td>
+      <td>${g.rows.map(x => `${esc(x.c.name)} <span class="badge ${x.st[1]}">${esc(x.st[0])}</span>`).join('<br>')}</td>
+      <td><div class="row" style="gap:6px"><button type="button" class="small" data-mail="${i}">案内文をコピー</button><button type="button" class="small ghost" data-link="${i}">リンクだけコピー</button></div><span class="hint" style="word-break:break-all">${esc(linkOf(g))}</span></td>
+    </tr>`).join('') + '</tbody>';
+  if (!gs.length) tb.innerHTML += '<tr><td colspan="3" class="hint">該当する講師はいません。</td></tr>';
+}
+async function copyBtn(btn, text) {
+  const old = btn.textContent;
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'コピーしました'; }
+  catch (e) { btn.textContent = 'コピーできませんでした'; }
+  setTimeout(() => btn.textContent = old, 2000);
 }
 
 $('navAnswer').onclick = () => showView('answer');
@@ -874,13 +1021,13 @@ $('navAdmin').onclick = () => showView('admin');
 $('tabGenre').onclick = () => { $('tabGenre').setAttribute('aria-selected', true); $('tabTeacher').setAttribute('aria-selected', false); $('byGenre').classList.remove('hide'); $('byTeacher').classList.add('hide'); };
 $('tabTeacher').onclick = () => { $('tabTeacher').setAttribute('aria-selected', true); $('tabGenre').setAttribute('aria-selected', false); $('byTeacher').classList.remove('hide'); $('byGenre').classList.add('hide'); $('teacherQ').focus(); };
 $('genreSel').onchange = fillCourses;
-$('courseSel').onchange = e => e.target.value && openForm([e.target.value]);
+$('courseSel').onchange = e => e.target.value && openForm([e.target.value], { admin: true, desk: true, camp: S.admin.cur });
 $('teacherQ').oninput = searchTeacher;
 $('teacherHits').onchange = syncMulti;
 $('teacherHits').onclick = e => {
   if (e.target.id === 'chkAll') { $('teacherHits').querySelectorAll('input[type=checkbox]').forEach(x => x.checked = true); syncMulti(); }
   if (e.target.id === 'chkNone') clearPick();
-  if (e.target.id === 'multiGo') openForm([...$('teacherHits').querySelectorAll('input:checked')].map(x => x.value));
+  if (e.target.id === 'multiGo') openForm([...$('teacherHits').querySelectorAll('input:checked')].map(x => x.value), { admin: true, desk: true, camp: S.admin.cur });
 };
 $('formBox').onchange = e => {
   const card = e.target.closest('.ccard'); if (!card) return;
@@ -907,8 +1054,15 @@ function clearPick() {
 function backToPick() {
   $('formBox').classList.add('hide'); $('doneBox').classList.add('hide');
   $('cards').innerHTML = ''; $('formErr').innerHTML = ''; S.sel = null;
-  clearPick(); $('pickBox').scrollIntoView({behavior:'smooth'});
+  clearPick();
+  if (TPARAM) { renderMine(); $('myBox').scrollIntoView({behavior:'smooth'}); }
 }
+$('myBox').onclick = e => {
+  if (e.target.id !== 'myGo') return;
+  const codes = [...$('myHits').querySelectorAll('input:checked')].map(x => x.value);
+  if (!codes.length) return msg($('myErr'), '講座を1つ以上選んでください。', 'err');
+  $('myErr').innerHTML = ''; openForm(codes);
+};
 $('cancelBtn').onclick = () => { if (S.sel?.admin) return closeModal(); backToPick(); };
 $('nextBtn').onclick = backToPick;
 $('modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
@@ -921,7 +1075,20 @@ $('lgBtn').onclick = async () => {
 };
 $('lgPw').onkeydown = e => { if (e.key === 'Enter') $('lgBtn').click(); };
 $('logoutBtn').onclick = async () => { await db.signOut(); enterAdmin(); };
-$('curCamp').onchange = async e => { S.admin.cur = S.campaigns.find(c => c.id === e.target.value); await loadAdminData(); renderStatus(); renderCampList(); renderOutGenres(); $('outArea').innerHTML = ''; };
+$('curCamp').onchange = async e => { S.admin.cur = S.campaigns.find(c => c.id === e.target.value); await loadAdminData(); renderStatus(); renderCampList(); renderOutGenres(); renderDesk(); renderMail(); $('outArea').innerHTML = ''; };
+$('mailQ').oninput = renderMail;
+$('mailPending').onchange = renderMail;
+$('mailTable').onclick = e => {
+  const m = e.target.closest('[data-mail]'), l = e.target.closest('[data-link]');
+  if (m) copyBtn(m, mailText(S.admin.mailGroups[+m.dataset.mail]));
+  if (l) copyBtn(l, linkOf(S.admin.mailGroups[+l.dataset.link]));
+};
+$('saveTpl').onclick = async () => {
+  mailTpl = $('mailTpl').value || DEFAULT_TPL;
+  try { await db.upsert('settings', [{ key: 'mailtpl', value: { text: mailTpl } }]); $('tplMsg').textContent = '保存しました'; }
+  catch (ex) { $('tplMsg').textContent = '保存できませんでした：' + ex.message; }
+};
+$('resetTpl').onclick = () => { $('mailTpl').value = DEFAULT_TPL; $('tplMsg').textContent = '「ひな形を保存」を押すと確定します'; };
 document.querySelector('.subnav').onclick = e => {
   const b = e.target.closest('[data-p]'); if (!b) return;
   for (const x of document.querySelectorAll('.subnav button')) { x.setAttribute('aria-current', x === b); $(x.dataset.p).classList.toggle('hide', x !== b); }
@@ -997,10 +1164,10 @@ $('outFlyer').onclick = () => {
 };
 $('outList').onclick = () => {
   const cur = S.admin.cur; if (!cur) return;
-  const head = ['講座コード','ジャンル','講座名','講師名','状態','参加の回答','対象日','開催週','曜日','開始時刻','日程変更','内容・作品等','教材費','教材費（円）','受付締切（日前）','持ち物・服装・注意事項','その他・備考','新設★','回答者','回答日時'];
+  const head = ['講座コード','ジャンル','講座名','講師名','状態','参加の回答','対象日','開催週','曜日','開始時刻','日程変更','内容・作品等','教材費','教材費（円・税込）','教材費の徴収','受付締切（日前）','持ち物・服装・注意事項','その他・備考','新設★','回答者','回答日時'];
   const lines = statusRows().map(({c, r, st}) => [c.code, GNAME[c.genre]||c.genre, c.name, teacherLabel(c), st[0], r ? PART[r.participation] : '', r?.trial_date ? r.trial_date.replace(/-/g,'/') : '',
     r?.week_new || c.week, r?.day_new || c.day, r?.time_new || c.time, r && (r.week_new || r.day_new || r.time_new) ? 'あり' : '',
-    r?.content || '', r?.fee_type === 'yes' ? 'あり' : (r?.fee_type === 'none' ? 'なし' : ''), r?.fee_amount ?? '', r?.deadline_days ?? '', r?.belongings || '', r?.note || '', r?.star ? '★' : '', r?.respondent || '',
+    r?.content || '', r?.fee_type === 'yes' ? 'あり' : (r?.fee_type === 'none' ? 'なし' : ''), r?.fee_amount ?? '', COLL[r?.fee_collect] || '', r?.deadline_days ?? '', r?.belongings || '', r?.note || '', r?.star ? '★' : '', r?.respondent || '',
     r ? new Date(r.updated_at||r.created_at).toLocaleString('ja-JP') : ''].map(csvCell).join(','));
   download(`回答一覧_${cur.name.replace(/[\\\/:*?"<>|\s]/g,'_')}.csv`, head.join(',') + '\r\n' + lines.join('\r\n'));
 };
@@ -1015,7 +1182,7 @@ $('saveMap').onclick = async () => {
   try { await loadBase(); }
   catch (ex) { $('campBox').innerHTML = `<div class="msg err">データを読み込めませんでした：${esc(ex.message)}</div>`; return; }
   renderCampaign();
-  if (location.hash === '#admin') showView('admin');
+  if (location.hash === '#admin' && !TPARAM) showView('admin');
 })();
 }
 </script>
